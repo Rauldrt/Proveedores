@@ -1,15 +1,11 @@
 'use client';
-import { useActionState, useFormStatus } from 'react';
+import { useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { onPredictDemand, type FormState } from '../_actions/predict-action';
 import { Button } from '@/components/ui/button';
 import {
   Form,
-  FormControl,
   FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
 } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
 import { useEffect, useRef } from 'react';
