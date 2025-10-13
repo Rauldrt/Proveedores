@@ -17,7 +17,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
             <AppSidebar />
         </Sidebar>
         <SidebarInset className="flex flex-col">
-            <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-6 lg:hidden">
+            <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-6 lg:hidden">
                 <SidebarTrigger />
                 <h1 className="text-xl font-semibold tracking-tight font-headline">
                     Gestor Ágil de Suministros

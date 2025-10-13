@@ -6,6 +6,7 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarFooter,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import {
   BrainCircuit,
@@ -17,14 +18,18 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Button } from './ui/button';
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
 
   const isActive = (path: string) => {
     return pathname === path;
   };
+
+  const handleLinkClick = () => {
+    setOpenMobile(false);
+  }
 
   return (
     <>
@@ -39,7 +44,7 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
-          <SidebarMenuItem>
+          <SidebarMenuItem onClick={handleLinkClick}>
             <SidebarMenuButton
               asChild
               isActive={isActive('/dashboard')}
@@ -51,7 +56,7 @@ export function AppSidebar() {
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          <SidebarMenuItem>
+          <SidebarMenuItem onClick={handleLinkClick}>
             <SidebarMenuButton
               asChild
               isActive={isActive('/dashboard/predict')}
@@ -63,7 +68,7 @@ export function AppSidebar() {
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          <SidebarMenuItem>
+          <SidebarMenuItem onClick={handleLinkClick}>
             <SidebarMenuButton
               asChild
               isActive={isActive('/dashboard/recommend')}
