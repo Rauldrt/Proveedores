@@ -43,7 +43,6 @@ const itemSchema = z.object({
   id: z.string(),
   product: z.string().min(1, 'El nombre del producto es requerido.'),
   quantity: z.coerce.number().min(1, 'La cantidad debe ser al menos 1.'),
-  price: z.coerce.number().min(0, 'El precio no puede ser negativo.'),
   lastQuantity: z.number().optional(),
 });
 
@@ -92,7 +91,7 @@ export function EntryFormSheet({
       name: '',
       contact: '',
       phone: '',
-      items: [{ id: generateId('IT'), product: '', quantity: 1, price: 0, lastQuantity: 0 }],
+      items: [{ id: generateId('IT'), product: '', quantity: 1, lastQuantity: 0 }],
     },
   });
   
@@ -107,13 +106,14 @@ export function EntryFormSheet({
       setIsBulkImport(false);
       setBulkText('');
       
-      let initialItems = [{ id: generateId('IT'), product: '', quantity: 1, price: 0, lastQuantity: 0 }];
+      let initialItems = [{ id: generateId('IT'), product: '', quantity: 1, lastQuantity: 0 }];
 
       if (isReplicationMode && replicatedOrder) {
         initialItems = replicatedOrder.items.map(item => ({
           ...item,
           id: generateId('IT'),
           lastQuantity: item.quantity,
+          price: item.price || 0,
         }));
       }
       form.setValue('items', initialItems);
@@ -132,7 +132,6 @@ export function EntryFormSheet({
                 id: generateId('IT'),
                 product: parts[0] || '',
                 quantity: parseInt(parts[1]) || 1,
-                price: parseFloat(parts[2]) || 0,
                 lastQuantity: 0,
             };
         })
@@ -154,7 +153,7 @@ export function EntryFormSheet({
             phone: values.phone || '',
             orders: [{
                 date: new Date().toLocaleDateString('es-ES'),
-                items: values.items.map(({id, lastQuantity, ...item}) => item),
+                items: values.items.map(({id, lastQuantity, ...item}) => ({...item, price: 0})),
             }]
         };
         const result = await createSupplier(supplierData);
@@ -168,7 +167,7 @@ export function EntryFormSheet({
         if (!activeSupplier) return;
         const orderData = {
             date: new Date().toLocaleDateString('es-ES'),
-            items: values.items.map(({id, lastQuantity, ...item}) => item),
+            items: values.items.map(({id, lastQuantity, ...item}) => ({...item, price: 0})),
         };
         const result = await createOrder(activeSupplier.id, orderData);
         if (result.success) {
@@ -227,10 +226,10 @@ export function EntryFormSheet({
                                 value={bulkText}
                                 onChange={(e) => setBulkText(e.target.value)}
                                 rows={6}
-                                placeholder='Pega el listado aquí. Formato: Nombre, Cantidad, Precio'
+                                placeholder='Pega el listado aquí. Formato: Nombre, Cantidad'
                             />
                             <FormDescription>
-                                Cada línea debe tener el formato: <code>Nombre Artículo, Cantidad, Precio Unit.</code>
+                                Cada línea debe tener el formato: <code>Nombre Artículo, Cantidad</code>
                             </FormDescription>
                             <Button type="button" onClick={handleBulkImport}>Procesar Artículos</Button>
                         </div>
@@ -244,20 +243,14 @@ export function EntryFormSheet({
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead className="w-[35%] sm:w-[40%]">Artículo</TableHead>
+                                    <TableHead className="w-[50%] sm:w-[60%]">Artículo</TableHead>
                                     {isReplicationMode && <TableHead className="text-center">Cant. Hist. <br/> ({replicatedOrder?.date})</TableHead>}
                                     <TableHead>Cant. Nueva</TableHead>
-                                    <TableHead>Precio</TableHead>
-                                    <TableHead className="text-right hidden sm:table-cell">Subtotal</TableHead>
                                     <TableHead className="w-10 sm:w-12"></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {fields.map((field, index) => {
-                                    const quantity = form.watch(`items.${index}.quantity`);
-                                    const price = form.watch(`items.${index}.price`);
-                                    const subtotal = (quantity || 0) * (price || 0);
-
                                     return (
                                         <TableRow key={field.id}>
                                             <TableCell className="pr-1">
@@ -267,12 +260,8 @@ export function EntryFormSheet({
                                                 <TableCell className="text-center font-medium">{field.lastQuantity}</TableCell>
                                             )}
                                             <TableCell className="px-1">
-                                                <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (<Input type="number" {...field} className="w-16"/>)} />
+                                                <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (<Input type="number" {...field} className="w-20"/>)} />
                                             </TableCell>
-                                            <TableCell className="px-1">
-                                                <FormField control={form.control} name={`items.${index}.price`} render={({ field }) => (<Input type="number" step="0.01" {...field} className="w-20"/>)} />
-                                            </TableCell>
-                                            <TableCell className="text-right font-semibold hidden sm:table-cell pl-1">${subtotal.toFixed(2)}</TableCell>
                                             <TableCell className="pl-1">
                                                 {fields.length > 1 && (
                                                 <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
@@ -285,7 +274,7 @@ export function EntryFormSheet({
                                 })}
                             </TableBody>
                         </Table>
-                        <Button type="button" variant="outline" className="mt-4 w-full" onClick={() => append({ id: generateId('IT'), product: '', quantity: 1, price: 0 })}>
+                        <Button type="button" variant="outline" className="mt-4 w-full" onClick={() => append({ id: generateId('IT'), product: '', quantity: 1 })}>
                             <PlusCircle className="mr-2 h-4 w-4" /> Agregar Artículo
                         </Button>
                         <FormMessage>{form.formState.errors.items?.message}</FormMessage>
