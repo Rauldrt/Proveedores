@@ -201,9 +201,9 @@ export function EntryFormSheet({
              <ScrollArea className="flex-1 -mx-6 px-6">
                 <div className="space-y-6 py-6">
                     {isNewSupplierMode && (
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormField control={form.control} name="name" render={({ field }) => (
-                            <FormItem><FormLabel>Nombre Proveedor*</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="sm:col-span-2"><FormLabel>Nombre Proveedor*</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="contact" render={({ field }) => (
                             <FormItem><FormLabel>Contacto</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
@@ -235,7 +235,7 @@ export function EntryFormSheet({
                             <Button type="button" onClick={handleBulkImport}>Procesar Artículos</Button>
                         </div>
                     ) : (
-                        <div>
+                        <div className="w-full">
                         {isReplicationMode && (
                             <p className="text-sm font-semibold text-primary-foreground/80 mb-3 p-2 bg-primary/10 rounded-md">
                             Modifica la columna "Cant. Nueva" para ajustar el pedido.
@@ -244,12 +244,12 @@ export function EntryFormSheet({
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead className="w-[40%]">Artículo</TableHead>
-                                    {isReplicationMode && <TableHead className="text-center hidden sm:table-cell">Cant. Hist.</TableHead>}
-                                    <TableHead>Cant.</TableHead>
+                                    <TableHead className="w-[35%] sm:w-[40%]">Artículo</TableHead>
+                                    {isReplicationMode && <TableHead className="text-center">Cant. Hist. <br/> ({replicatedOrder?.date})</TableHead>}
+                                    <TableHead>Cant. Nueva</TableHead>
                                     <TableHead>Precio</TableHead>
                                     <TableHead className="text-right hidden sm:table-cell">Subtotal</TableHead>
-                                    <TableHead className="w-12"></TableHead>
+                                    <TableHead className="w-10 sm:w-12"></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -264,7 +264,7 @@ export function EntryFormSheet({
                                                 <FormField control={form.control} name={`items.${index}.product`} render={({ field }) => (<Input {...field} placeholder="Nombre producto..."/>)} />
                                             </TableCell>
                                             {isReplicationMode && (
-                                                <TableCell className="text-center font-medium hidden sm:table-cell">{field.lastQuantity}</TableCell>
+                                                <TableCell className="text-center font-medium">{field.lastQuantity}</TableCell>
                                             )}
                                             <TableCell className="px-1">
                                                 <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (<Input type="number" {...field} className="w-16"/>)} />
