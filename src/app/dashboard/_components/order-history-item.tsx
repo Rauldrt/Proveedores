@@ -90,12 +90,13 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
   return (
     <Accordion type="single" collapsible className="w-full" value={isExpanded ? 'item-1' : ''} onValueChange={(value) => setIsExpanded(value === 'item-1')}>
       <AccordionItem value="item-1" className="border rounded-lg bg-card transition-shadow hover:shadow-md">
-        <AccordionTrigger className="p-4 text-left hover:no-underline">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full gap-2 sm:gap-4">
-            <div className="flex-grow">
-              <span className="font-semibold text-foreground">Fecha: {order.date}</span>
-              <p className="text-sm text-muted-foreground">ID: {order.id}</p>
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full gap-2 sm:gap-4 p-4">
+            <AccordionTrigger className="p-0 text-left hover:no-underline flex-grow [&>svg]:hidden">
+                <div className="flex-grow">
+                  <span className="font-semibold text-foreground">Fecha: {order.date}</span>
+                  <p className="text-sm text-muted-foreground">ID: {order.id}</p>
+                </div>
+            </AccordionTrigger>
             <div className="flex items-center gap-4 self-start sm:self-center">
                 <Badge variant="secondary" className="whitespace-nowrap">Total: ${totalAmount.toFixed(2)}</Badge>
                 <div className="flex items-center gap-2">
@@ -108,7 +109,6 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
                 </div>
             </div>
           </div>
-        </AccordionTrigger>
         <AccordionContent>
           <div className="p-4 pt-0">
              <Table>
