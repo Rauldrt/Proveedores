@@ -1,5 +1,5 @@
 'use client';
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, useFormStatus } from 'react';
 import { onPredictDemand, type FormState } from '../_actions/predict-action';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { Label } from '@/components/ui/label';
 
 const sampleHistoricalOrders = JSON.stringify([
     {"productName": "Monitor 24\"", "quantity": 50, "date": "2023-10-01"},
@@ -58,7 +59,7 @@ function SubmitButton() {
 }
 
 export function PredictDemandForm() {
-  const [state, formAction] = useFormState<FormState, FormData>(onPredictDemand, {
+  const [state, formAction] = useActionState<FormState, FormData>(onPredictDemand, {
     message: '',
   });
 

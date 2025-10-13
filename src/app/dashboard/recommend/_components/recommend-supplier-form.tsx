@@ -1,5 +1,5 @@
 'use client';
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, useFormStatus } from 'react';
 import {
   onRecommendSuppliers,
   type FormState,
@@ -65,7 +65,7 @@ function SubmitButton() {
 }
 
 export function RecommendSupplierForm() {
-  const [state, formAction] = useFormState<FormState, FormData>(
+  const [state, formAction] = useActionState<FormState, FormData>(
     onRecommendSuppliers,
     {
       message: '',
