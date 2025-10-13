@@ -16,7 +16,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { FormDescription } from '@/components/ui/form';
+import { Form, FormDescription } from '@/components/ui/form';
+import { useForm } from 'react-hook-form';
 
 const sampleOrderNeeds = `Requerimos 200 unidades de "Teclado Mecánico RGB" y 100 unidades de "Monitor Curvo 27". La entrega debe ser antes del próximo mes. La calidad es prioritaria.`;
 
@@ -71,41 +72,45 @@ export function RecommendSupplierForm() {
       message: '',
     }
   );
+  
+  const form = useForm();
 
   return (
     <div className="space-y-6">
-      <form action={formAction} className="space-y-6">
-        <div className="grid md:grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <Label htmlFor="orderNeeds">Necesidades del Pedido</Label>
-            <Textarea
-              id="orderNeeds"
-              name="orderNeeds"
-              rows={12}
-              defaultValue={sampleOrderNeeds}
-            />
-            <FormDescription>
-                Describa los artículos, cantidades y fecha de entrega deseada.
-            </FormDescription>
+      <Form {...form}>
+        <form action={formAction} className="space-y-6">
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <Label htmlFor="orderNeeds">Necesidades del Pedido</Label>
+              <Textarea
+                id="orderNeeds"
+                name="orderNeeds"
+                rows={12}
+                defaultValue={sampleOrderNeeds}
+              />
+              <FormDescription>
+                  Describa los artículos, cantidades y fecha de entrega deseada.
+              </FormDescription>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="supplierPerformanceData">
+                Datos de Rendimiento de Proveedores (JSON)
+              </Label>
+              <Textarea
+                id="supplierPerformanceData"
+                name="supplierPerformanceData"
+                rows={12}
+                defaultValue={sampleSupplierPerformance}
+              />
+              <FormDescription>
+                  Un array de objetos con datos históricos de los proveedores.
+              </FormDescription>
+            </div>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="supplierPerformanceData">
-              Datos de Rendimiento de Proveedores (JSON)
-            </Label>
-            <Textarea
-              id="supplierPerformanceData"
-              name="supplierPerformanceData"
-              rows={12}
-              defaultValue={sampleSupplierPerformance}
-            />
-            <FormDescription>
-                Un array de objetos con datos históricos de los proveedores.
-            </FormDescription>
-          </div>
-        </div>
 
-        <SubmitButton />
-      </form>
+          <SubmitButton />
+        </form>
+      </Form>
 
       {state.issues && (
         <Alert variant="destructive">

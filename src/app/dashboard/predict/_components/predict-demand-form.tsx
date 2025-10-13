@@ -77,40 +77,42 @@ export function PredictDemandForm() {
 
   return (
     <div className="space-y-6">
-        <form
-            ref={formRef}
-            action={formAction}
-            className="space-y-6"
-        >
-            <div className="grid md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                    <Label htmlFor="historicalOrders">Datos Históricos de Pedidos (JSON)</Label>
-                    <Textarea
-                        id="historicalOrders"
-                        name="historicalOrders"
-                        rows={12}
-                        defaultValue={sampleHistoricalOrders}
-                    />
-                    <FormDescription>
-                        Un array de objetos con productName, quantity, y date.
-                    </FormDescription>
+        <Form {...form}>
+            <form
+                ref={formRef}
+                action={formAction}
+                className="space-y-6"
+            >
+                <div className="grid md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                        <Label htmlFor="historicalOrders">Datos Históricos de Pedidos (JSON)</Label>
+                        <Textarea
+                            id="historicalOrders"
+                            name="historicalOrders"
+                            rows={12}
+                            defaultValue={sampleHistoricalOrders}
+                        />
+                        <FormDescription>
+                            Un array de objetos con productName, quantity, y date.
+                        </FormDescription>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="marketTrends">Tendencias de Mercado (JSON)</Label>
+                        <Textarea
+                            id="marketTrends"
+                            name="marketTrends"
+                            rows={12}
+                            defaultValue={sampleMarketTrends}
+                        />
+                        <FormDescription>
+                            Un objeto con datos de popularidad, precios de competidores, etc.
+                        </FormDescription>
+                    </div>
                 </div>
-                <div className="space-y-2">
-                    <Label htmlFor="marketTrends">Tendencias de Mercado (JSON)</Label>
-                    <Textarea
-                        id="marketTrends"
-                        name="marketTrends"
-                        rows={12}
-                        defaultValue={sampleMarketTrends}
-                    />
-                    <FormDescription>
-                        Un objeto con datos de popularidad, precios de competidores, etc.
-                    </FormDescription>
-                </div>
-            </div>
-            
-            <SubmitButton />
-        </form>
+                
+                <SubmitButton />
+            </form>
+        </Form>
 
         {state.issues && (
             <Alert variant="destructive">
