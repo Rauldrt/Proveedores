@@ -15,7 +15,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       <Sidebar collapsible="icon">
         <AppSidebar />
       </Sidebar>
-      <SidebarInset className="flex flex-col">
+      <SidebarInset>
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-4 border-b bg-background/80 px-6 backdrop-blur-sm lg:hidden">
           <SidebarTrigger />
           <h1 className="text-xl font-semibold tracking-tight font-headline">
