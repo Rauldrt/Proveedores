@@ -6,24 +6,18 @@ import {
   Sidebar,
   SidebarInset,
   SidebarTrigger,
-  SidebarHeader,
-  SidebarFooter,
-  SidebarContent,
 } from '@/components/ui/sidebar';
-import { Button } from './ui/button';
-import { LogOut, Settings } from 'lucide-react';
-import Link from 'next/link';
 
 export function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider>
       <div className="min-h-screen">
-        <Sidebar>
+        <Sidebar collapsible="icon">
             <AppSidebar />
         </Sidebar>
         <SidebarInset>
-            <header className="flex h-14 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-6 sticky top-0 z-30">
-                <SidebarTrigger className="lg:hidden" />
+            <header className="flex h-14 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-6 sticky top-0 z-30 lg:hidden">
+                <SidebarTrigger />
                 <h1 className="text-xl font-semibold tracking-tight font-headline">
                     Gestor Ágil de Suministros
                 </h1>
