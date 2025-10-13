@@ -189,7 +189,7 @@ export function EntryFormSheet({
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent className="sm:max-w-3xl w-full flex flex-col">
+      <SheetContent className="sm:max-w-xl w-full flex flex-col">
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>
@@ -245,10 +245,10 @@ export function EntryFormSheet({
                             <TableHeader>
                                 <TableRow>
                                     <TableHead className="w-[40%]">Artículo</TableHead>
-                                    {isReplicationMode && <TableHead className="text-center">Cant. Hist.</TableHead>}
-                                    <TableHead>Cant. {isReplicationMode ? 'Nueva' : ''}</TableHead>
-                                    <TableHead>Precio Unit.</TableHead>
-                                    <TableHead className="text-right">Subtotal</TableHead>
+                                    {isReplicationMode && <TableHead className="text-center hidden sm:table-cell">Cant. Hist.</TableHead>}
+                                    <TableHead>Cant.</TableHead>
+                                    <TableHead>Precio</TableHead>
+                                    <TableHead className="text-right hidden sm:table-cell">Subtotal</TableHead>
                                     <TableHead className="w-12"></TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -260,20 +260,20 @@ export function EntryFormSheet({
 
                                     return (
                                         <TableRow key={field.id}>
-                                            <TableCell>
-                                                <FormField control={form.control} name={`items.${index}.product`} render={({ field }) => (<Input {...field} />)} />
+                                            <TableCell className="pr-1">
+                                                <FormField control={form.control} name={`items.${index}.product`} render={({ field }) => (<Input {...field} placeholder="Nombre producto..."/>)} />
                                             </TableCell>
                                             {isReplicationMode && (
-                                                <TableCell className="text-center font-medium">{field.lastQuantity}</TableCell>
+                                                <TableCell className="text-center font-medium hidden sm:table-cell">{field.lastQuantity}</TableCell>
                                             )}
-                                            <TableCell>
-                                                <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (<Input type="number" {...field} className="w-20"/>)} />
+                                            <TableCell className="px-1">
+                                                <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (<Input type="number" {...field} className="w-16"/>)} />
                                             </TableCell>
-                                            <TableCell>
-                                                <FormField control={form.control} name={`items.${index}.price`} render={({ field }) => (<Input type="number" step="0.01" {...field} className="w-24"/>)} />
+                                            <TableCell className="px-1">
+                                                <FormField control={form.control} name={`items.${index}.price`} render={({ field }) => (<Input type="number" step="0.01" {...field} className="w-20"/>)} />
                                             </TableCell>
-                                            <TableCell className="text-right font-semibold">${subtotal.toFixed(2)}</TableCell>
-                                            <TableCell>
+                                            <TableCell className="text-right font-semibold hidden sm:table-cell pl-1">${subtotal.toFixed(2)}</TableCell>
+                                            <TableCell className="pl-1">
                                                 {fields.length > 1 && (
                                                 <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
                                                     <Trash2 className="h-4 w-4 text-destructive" />

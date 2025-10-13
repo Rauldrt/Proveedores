@@ -20,7 +20,7 @@ export function SupplierList({
   onAddNewSupplier,
 }: SupplierListProps) {
   return (
-    <Card className="h-full lg:h-auto lg:sticky lg:top-24">
+    <Card className="h-full">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-2xl font-bold font-headline">
           Proveedores
@@ -29,12 +29,12 @@ export function SupplierList({
           {suppliers.length}
         </span>
       </CardHeader>
-      <CardContent className="p-4">
+      <CardContent className="p-4 flex flex-col h-[calc(100%-4.5rem)]">
         <Button onClick={onAddNewSupplier} className="w-full mb-4" variant="outline">
           <PlusCircle className="mr-2 h-4 w-4" />
           Registrar Proveedor
         </Button>
-        <ScrollArea className="h-[calc(100vh-20rem)] lg:h-[calc(100vh-18rem)]">
+        <ScrollArea className="flex-grow">
           <ul className="space-y-2 pr-4">
             {suppliers.map(supplier => (
               <li key={supplier.id}>

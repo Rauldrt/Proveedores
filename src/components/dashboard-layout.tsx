@@ -15,17 +15,17 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       <Sidebar collapsible="icon">
         <AppSidebar />
       </Sidebar>
-      <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-4 border-b bg-background/80 px-6 backdrop-blur-sm lg:hidden">
+      <div className="flex flex-col w-full min-h-screen">
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm md:hidden">
           <SidebarTrigger />
-          <h1 className="text-xl font-semibold tracking-tight font-headline">
+          <h1 className="text-lg font-semibold tracking-tight font-headline">
             Gestor Ágil de Suministros
           </h1>
         </header>
-        <ScrollArea className="flex-grow">
-          <main className="flex-1 p-4 md:p-6 lg:p-8">{children}</main>
-        </ScrollArea>
-      </SidebarInset>
+        <main className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto">
+          {children}
+        </main>
+      </div>
     </SidebarProvider>
   );
 }

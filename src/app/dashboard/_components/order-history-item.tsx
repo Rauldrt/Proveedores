@@ -90,43 +90,44 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
   return (
     <Accordion type="single" collapsible className="w-full" value={isExpanded ? 'item-1' : ''} onValueChange={(value) => setIsExpanded(value === 'item-1')}>
       <AccordionItem value="item-1" className="border rounded-lg bg-card transition-shadow hover:shadow-md">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full gap-2 sm:gap-4 p-4">
-            <AccordionTrigger className="p-0 text-left hover:no-underline flex-grow [&>svg]:hidden">
-                <div className="flex-grow">
-                  <span className="font-semibold text-foreground">Fecha: {order.date}</span>
-                  <p className="text-sm text-muted-foreground">ID: {order.id}</p>
+        <div className="flex items-center justify-between w-full gap-2 p-4">
+            <AccordionTrigger className="p-0 text-left hover:no-underline flex-grow [&>svg]:ml-2">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:gap-4 flex-grow">
+                  <div className='flex-grow'>
+                    <span className="font-semibold text-foreground">Fecha: {order.date}</span>
+                    <p className="text-sm text-muted-foreground block sm:hidden">ID: {order.id}</p>
+                  </div>
+                  <Badge variant="secondary" className="whitespace-nowrap mt-1 sm:mt-0 w-fit">Total: ${totalAmount.toFixed(2)}</Badge>
                 </div>
             </AccordionTrigger>
-            <div className="flex items-center gap-4 self-start sm:self-center">
-                <Badge variant="secondary" className="whitespace-nowrap">Total: ${totalAmount.toFixed(2)}</Badge>
-                <div className="flex items-center gap-2">
-                    <Button size="icon" variant="ghost" onClick={handleReplicateClick} title="Reutilizar este pedido">
-                        <CopyPlus className="h-5 w-5 text-primary" />
-                    </Button>
-                    <Button size="icon" variant="ghost" onClick={handleExportOrderPdf} title="Exportar a PDF">
-                        <FileDown className="h-5 w-5 text-destructive" />
-                    </Button>
-                </div>
+            <div className="flex items-center gap-1 sm:gap-2">
+                <Button size="icon" variant="ghost" onClick={handleReplicateClick} title="Reutilizar este pedido">
+                    <CopyPlus className="h-5 w-5 text-primary" />
+                </Button>
+                <Button size="icon" variant="ghost" onClick={handleExportOrderPdf} title="Exportar a PDF">
+                    <FileDown className="h-5 w-5 text-destructive" />
+                </Button>
             </div>
           </div>
         <AccordionContent>
           <div className="p-4 pt-0">
+             <div className="text-sm text-muted-foreground mb-2 hidden sm:block">ID: {order.id}</div>
              <Table>
                 <TableHeader>
                     <TableRow>
                         <TableHead>Artículo</TableHead>
-                        <TableHead className="text-right">Cantidad</TableHead>
-                        <TableHead className="text-right">Precio Unit.</TableHead>
+                        <TableHead className="text-right">Cant.</TableHead>
+                        <TableHead className="text-right">Precio</TableHead>
                         <TableHead className="text-right">Subtotal</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     {order.items.map(item => (
                         <TableRow key={item.id}>
-                            <TableCell className="font-medium">{item.product}</TableCell>
-                            <TableCell className="text-right">{item.quantity}</TableCell>
-                            <TableCell className="text-right">${item.price.toFixed(2)}</TableCell>
-                            <TableCell className="text-right font-semibold">${(item.quantity * item.price).toFixed(2)}</TableCell>
+                            <TableCell className="font-medium pr-1">{item.product}</TableCell>
+                            <TableCell className="text-right px-2">{item.quantity}</TableCell>
+                            <TableCell className="text-right px-2">${item.price.toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-semibold pl-1">${(item.quantity * item.price).toFixed(2)}</TableCell>
                         </TableRow>
                     ))}
                 </TableBody>

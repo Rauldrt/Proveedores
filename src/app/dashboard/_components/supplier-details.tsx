@@ -57,31 +57,31 @@ export function SupplierDetails({
   };
 
   return (
-    <Card className="shadow-lg">
+    <Card className="shadow-lg h-full overflow-y-auto">
       <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col md:flex-row items-start justify-between gap-4">
             <div>
-                <CardTitle className="text-3xl font-bold font-headline text-primary-foreground/90">{supplier.name}</CardTitle>
+                <CardTitle className="text-2xl md:text-3xl font-bold font-headline text-primary-foreground/90">{supplier.name}</CardTitle>
                 <CardDescription className="text-base mt-2">
                     <p><strong>Contacto:</strong> {supplier.contact || 'N/A'}</p>
                     <p><strong>Teléfono:</strong> {supplier.phone || 'N/A'}</p>
                 </CardDescription>
             </div>
-            <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={onEditSupplier}>
+            <div className="flex flex-wrap gap-2 w-full md:w-auto">
+                <Button variant="outline" size="sm" onClick={onEditSupplier} className="flex-1 md:flex-none">
                     <Edit className="mr-2 h-4 w-4" /> Editar
                 </Button>
-                <Button variant="default" size="sm" onClick={onAddNewOrder}>
-                    <PlusCircle className="mr-2 h-4 w-4" /> Nuevo Pedido
+                <Button variant="default" size="sm" onClick={onAddNewOrder} className="flex-1 md:flex-none">
+                    <PlusCircle className="mr-2 h-4 w-4" /> Pedido
                 </Button>
-                <Button variant="destructive" size="sm" onClick={() => setIsDeleteAlertOpen(true)}>
+                <Button variant="destructive" size="sm" onClick={() => setIsDeleteAlertOpen(true)} className="w-full md:w-auto mt-2 md:mt-0">
                     <Trash2 className="mr-2 h-4 w-4" /> Eliminar
                 </Button>
             </div>
         </div>
       </CardHeader>
       <CardContent>
-        <h3 className="text-2xl font-bold font-headline text-foreground/90 mb-4 border-t pt-6">
+        <h3 className="text-xl md:text-2xl font-bold font-headline text-foreground/90 mb-4 border-t pt-6">
             Historial de Pedidos ({supplier.orders.length})
         </h3>
         <div className="space-y-3">
