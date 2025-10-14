@@ -1,35 +1,23 @@
-import { initializeApp, getApps, App, cert, ServiceAccount } from 'firebase-admin/app';
+import { initializeApp, getApps, App, cert } from 'firebase-admin/app';
 import { getFirestore, Firestore } from 'firebase-admin/firestore';
 
-let adminApp: App | null = null;
-let db: Firestore | null = null;
+let adminApp: App;
+let db: Firestore;
 
-function initializeAdminApp(): App {
-  // Check if there are any initialized apps. If so, return the first one.
-  if (getApps().length > 0) {
-    return getApps()[0]!;
-  }
-  
-  const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT_CREDENTIALS;
-
-  if (!serviceAccountString) {
-    throw new Error('La variable de entorno FIREBASE_SERVICE_ACCOUNT_CREDENTIALS no está configurada.');
-  }
-
-  try {
-    const serviceAccount: ServiceAccount = JSON.parse(serviceAccountString);
-    return initializeApp({
-      credential: cert(serviceAccount),
-    });
-  } catch (error: any) {
-    throw new Error(`Error al parsear las credenciales de la cuenta de servicio: ${error.message}`);
-  }
+// Initialize Firebase Admin SDK
+if (!getApps().length) {
+  // Cuando se implementa en un entorno de Google Cloud (como App Hosting),
+  // el SDK puede encontrar las credenciales de la cuenta de servicio automáticamente.
+  adminApp = initializeApp();
+} else {
+  adminApp = getApps()[0]!;
 }
 
+db = getFirestore(adminApp);
+
+/**
+ * Returns an initialized Firestore admin instance.
+ */
 export function getAdminFirestore(): Firestore {
-  if (!adminApp || !db) {
-    adminApp = initializeAdminApp();
-    db = getFirestore(adminApp);
-  }
   return db;
 }
