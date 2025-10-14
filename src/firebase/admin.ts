@@ -1,29 +1,12 @@
 import { initializeApp, getApps, App, cert } from 'firebase-admin/app';
 import { getFirestore, Firestore } from 'firebase-admin/firestore';
 
-// Este es el enfoque más robusto para entornos "serverless" como Next.js.
-// Almacenamos la instancia en una variable global para reutilizarla entre invocaciones.
-// https://github.com/firebase/firebase-admin-node/issues/2111#issuecomment-1624258838
-
-declare global {
-  var firebaseAdminApp: App | undefined;
-}
-
-function getAdminApp(): App {
-  if (global.firebaseAdminApp) {
-    return global.firebaseAdminApp;
-  }
-
-  // Si no hay credenciales, Next.js en producción (desplegado en Vercel/Firebase Hosting)
-  // las inyectará automáticamente desde las variables de entorno.
-  // En desarrollo, necesitarías un archivo de cuenta de servicio.
-  const app = initializeApp();
-  
-  global.firebaseAdminApp = app;
-  return app;
-}
+// Esta es la forma más robusta de manejar la inicialización en un entorno serverless como Next.js.
+// Se verifica si ya existe una app para no inicializarla múltiples veces.
+// https://firebase.google.com/docs/admin/setup#initialize-sdk
 
 export function getAdminFirestore(): Firestore {
-  const app = getAdminApp();
-  return getFirestore(app);
+  const apps = getApps();
+  const adminApp = !apps.length ? initializeApp() : apps[0]!;
+  return getFirestore(adminApp);
 }
