@@ -1,35 +1,20 @@
 'use server';
 import {
-  collection,
-  doc,
-  getDocs,
-  getDoc,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  serverTimestamp,
-  query,
-  orderBy,
   Timestamp,
-  writeBatch,
 } from 'firebase-admin/firestore';
 import type { Supplier, Order } from './types';
 import { getAdminFirestore } from '@/firebase/admin';
 
 export async function getSuppliers(): Promise<Supplier[]> {
   const firestore = getAdminFirestore();
-  const suppliersCollection = collection(firestore, 'suppliers');
-  const snapshot = await getDocs(query(suppliersCollection, orderBy('name')));
+  const suppliersCollection = firestore.collection('suppliers').orderBy('name');
+  const snapshot = await suppliersCollection.get();
 
   const suppliersPromises = snapshot.docs.map(async (supplierDoc) => {
     const supplierData = supplierDoc.data() as Omit<Supplier, 'id' | 'orders'>;
-    const ordersCollection = collection(
-      firestore,
-      `suppliers/${supplierDoc.id}/orders`
-    );
-    const ordersSnapshot = await getDocs(
-      query(ordersCollection, orderBy('date', 'desc'))
-    );
+    const ordersCollection = supplierDoc.ref.collection('orders').orderBy('date', 'desc');
+    const ordersSnapshot = await ordersCollection.get();
+    
     const orders = ordersSnapshot.docs.map(orderDoc => {
       const data = orderDoc.data();
       const dateValue = data.date;
@@ -67,21 +52,20 @@ export async function addSupplier(
   const firestore = getAdminFirestore();
   const { orders, ...supplierData } = data;
   
-  const batch = writeBatch(firestore);
+  const batch = firestore.batch();
   
-  const newSupplierRef = doc(collection(firestore, 'suppliers'));
+  const newSupplierRef = firestore.collection('suppliers').doc();
 
   batch.set(newSupplierRef, {
     ...supplierData,
-    createdAt: serverTimestamp(),
+    createdAt: Timestamp.now(),
   });
 
   const newOrder = orders[0];
   let createdOrder: Order | null = null;
 
   if (newOrder) {
-    const ordersCollection = collection(firestore, `suppliers/${newSupplierRef.id}/orders`);
-    const orderRef = doc(ordersCollection);
+    const orderRef = newSupplierRef.collection('orders').doc();
     const orderDate = new Date();
     batch.set(orderRef, {
       ...newOrder,
@@ -108,12 +92,9 @@ export async function addOrderToSupplier(
   orderData: Omit<Order, 'id'>
 ): Promise<Order> {
   const firestore = getAdminFirestore();
-  const ordersCollection = collection(
-    firestore,
-    `suppliers/${supplierId}/orders`
-  );
+  const ordersCollection = firestore.collection(`suppliers/${supplierId}/orders`);
   const orderDate = new Date();
-  const orderRef = await addDoc(ordersCollection, {
+  const orderRef = await ordersCollection.add({
     ...orderData,
     date: Timestamp.fromDate(orderDate),
   });
@@ -130,13 +111,13 @@ export async function updateSupplierDetails(
   data: Partial<Pick<Supplier, 'name' | 'contact' | 'phone'>>
 ): Promise<Supplier | null> {
   const firestore = getAdminFirestore();
-  const supplierRef = doc(firestore, 'suppliers', supplierId);
-  await updateDoc(supplierRef, {
+  const supplierRef = firestore.doc(`suppliers/${supplierId}`);
+  await supplierRef.update({
     ...data,
-    updatedAt: serverTimestamp()
+    updatedAt: Timestamp.now()
   });
-  const updatedDoc = await getDoc(supplierRef);
-  if (updatedDoc.exists()) {
+  const updatedDoc = await supplierRef.get();
+  if (updatedDoc.exists) {
     // Note: this won't return orders, as they are a subcollection
     return { id: updatedDoc.id, ...updatedDoc.data() } as Supplier;
   }
@@ -145,21 +126,17 @@ export async function updateSupplierDetails(
 
 export async function deleteSupplierById(supplierId: string): Promise<void> {
   const firestore = getAdminFirestore();
-  const supplierRef = doc(firestore, 'suppliers', supplierId);
+  const supplierRef = firestore.doc(`suppliers/${supplierId}`);
   
-  // We need to recursively delete subcollections.
-  const ordersCollection = collection(firestore, `suppliers/${supplierId}/orders`);
-  const ordersSnapshot = await getDocs(ordersCollection);
+  const ordersCollection = supplierRef.collection('orders');
+  const ordersSnapshot = await ordersCollection.get();
   
-  const batch = writeBatch(firestore);
+  const batch = firestore.batch();
 
   for (const orderDoc of ordersSnapshot.docs) {
-    // There isn't an items subcollection in the current model, but if there were,
-    // you would delete it here.
     batch.delete(orderDoc.ref);
   }
 
-  // Finally, delete the supplier itself
   batch.delete(supplierRef);
   
   await batch.commit();
