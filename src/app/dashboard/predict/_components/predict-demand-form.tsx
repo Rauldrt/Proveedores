@@ -23,18 +23,6 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Label } from '@/components/ui/label';
 
-const sampleHistoricalOrders = JSON.stringify([
-    {"productName": "Monitor 24\"", "quantity": 50, "date": "2023-10-01"},
-    {"productName": "Teclado Mecánico", "quantity": 120, "date": "2023-10-05"},
-    {"productName": "Monitor 24\"", "quantity": 55, "date": "2023-11-15"}
-], null, 2);
-
-const sampleMarketTrends = JSON.stringify({
-    "Monitor 24\"": { "popularity": "en aumento", "competitorPrice": 149.99 },
-    "Teclado Mecánico": { "popularity": "estable" }
-}, null, 2);
-
-
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
@@ -86,7 +74,8 @@ export function PredictDemandForm() {
                             id="historicalOrders"
                             name="historicalOrders"
                             rows={12}
-                            defaultValue={sampleHistoricalOrders}
+                            defaultValue=""
+                            placeholder='[{"productName": "Monitor 24\"", "quantity": 50, "date": "2023-10-01"}]'
                         />
                         <FormDescription>
                             Un array de objetos con productName, quantity, y date.
@@ -98,7 +87,8 @@ export function PredictDemandForm() {
                             id="marketTrends"
                             name="marketTrends"
                             rows={12}
-                            defaultValue={sampleMarketTrends}
+                            defaultValue=""
+                            placeholder='{"Monitor 24\"": { "popularity": "en aumento" }}'
                         />
                         <FormDescription>
                             Un objeto con datos de popularidad, precios de competidores, etc.

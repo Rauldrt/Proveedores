@@ -20,33 +20,6 @@ import {
 import { Form, FormDescription } from '@/components/ui/form';
 import { useForm } from 'react-hook-form';
 
-const sampleOrderNeeds = `Requerimos 200 unidades de "Teclado Mecánico RGB" y 100 unidades de "Monitor Curvo 27". La entrega debe ser antes del próximo mes. La calidad es prioritaria.`;
-
-const sampleSupplierPerformance = JSON.stringify(
-  [
-    {
-      supplierName: 'Tech Solutions Global',
-      avgDeliveryTime: '5 días',
-      qualityRating: '4.8/5',
-      pricePerUnit: { 'Teclado Mecánico RGB': 45.5, 'Monitor Curvo 27': 210.0 },
-    },
-    {
-      supplierName: 'Hardware Express',
-      avgDeliveryTime: '2 días',
-      qualityRating: '4.5/5',
-      pricePerUnit: { 'Teclado Mecánico RGB': 48.0, 'Monitor Curvo 27': 215.5 },
-    },
-     {
-      supplierName: 'Oficina Central',
-      avgDeliveryTime: '7 días',
-      qualityRating: '4.9/5',
-      pricePerUnit: { 'Teclado Mecánico RGB': 44.0 },
-    },
-  ],
-  null,
-  2
-);
-
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
@@ -87,7 +60,8 @@ export function RecommendSupplierForm() {
                 id="orderNeeds"
                 name="orderNeeds"
                 rows={12}
-                defaultValue={sampleOrderNeeds}
+                defaultValue=""
+                placeholder="Ej: Requerimos 200 unidades de 'Teclado Mecánico RGB'..."
               />
               <FormDescription>
                   Describa los artículos, cantidades y fecha de entrega deseada.
@@ -101,7 +75,8 @@ export function RecommendSupplierForm() {
                 id="supplierPerformanceData"
                 name="supplierPerformanceData"
                 rows={12}
-                defaultValue={sampleSupplierPerformance}
+                defaultValue=""
+                placeholder='[{"supplierName": "Tech Solutions", "avgDeliveryTime": "5 días", ...}]'
               />
               <FormDescription>
                   Un array de objetos con datos históricos de los proveedores.
