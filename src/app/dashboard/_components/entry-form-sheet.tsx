@@ -113,7 +113,7 @@ export function EntryFormSheet({
           ...item,
           id: generateId('IT'),
           lastQuantity: item.quantity,
-          price: item.price || 0,
+          price: 0, // We are not using price here
         }));
       }
       form.setValue('items', initialItems);
@@ -253,7 +253,7 @@ export function EntryFormSheet({
                                 {fields.map((field, index) => {
                                     return (
                                         <TableRow key={field.id}>
-                                            <TableCell className="pr-1">
+                                            <TableCell className="pr-1 whitespace-normal break-words">
                                                 <FormField control={form.control} name={`items.${index}.product`} render={({ field }) => (<Input {...field} placeholder="Nombre producto..."/>)} />
                                             </TableCell>
                                             {isReplicationMode && (
@@ -274,7 +274,7 @@ export function EntryFormSheet({
                                 })}
                             </TableBody>
                         </Table>
-                        <Button type="button" variant="outline" className="mt-4 w-full" onClick={() => append({ id: generateId('IT'), product: '', quantity: 1 })}>
+                        <Button type="button" variant="outline" className="mt-4 w-full" onClick={() => append({ id: generateId('IT'), product: '', quantity: 1, lastQuantity: 0 })}>
                             <PlusCircle className="mr-2 h-4 w-4" /> Agregar Artículo
                         </Button>
                         <FormMessage>{form.formState.errors.items?.message}</FormMessage>
