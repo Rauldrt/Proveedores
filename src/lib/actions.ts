@@ -21,6 +21,7 @@ export async function createSupplier(
       supplier: newSupplier,
     };
   } catch (error) {
+    console.error(error);
     return {
       success: false,
       message: 'Error al registrar el proveedor.',
@@ -38,6 +39,7 @@ export async function createOrder(supplierId: string, orderData: Omit<Order, 'id
             order: newOrder,
         };
     } catch(error) {
+        console.error(error);
         return {
             success: false,
             message: 'Error al guardar el nuevo pedido.',
@@ -58,6 +60,7 @@ export async function updateSupplier(
       message: `Detalles de ${updatedSupplier.name} actualizados.`,
     };
   } catch (error) {
+    console.error(error);
     return {
       success: false,
       message: 'Error al actualizar el proveedor.',
@@ -74,11 +77,10 @@ export async function deleteSupplier(supplierId: string) {
       message: 'Proveedor eliminado.',
     };
   } catch (error) {
+    console.error(error);
     return {
       success: false,
       message: 'Error al eliminar el proveedor.',
     };
   }
 }
-
-    

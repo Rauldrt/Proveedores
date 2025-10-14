@@ -1,96 +1,141 @@
-import type { Supplier, Order, OrderItem } from './types';
+'use server';
+import {
+  collection,
+  doc,
+  getDocs,
+  getDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  runTransaction,
+  serverTimestamp,
+  query,
+  orderBy,
+  where,
+  Timestamp,
+  writeBatch,
+} from 'firebase/firestore';
+import { getFirestore } from 'firebase-admin/firestore';
+import type { Supplier, Order } from './types';
+import { initializeAdminApp } from '@/firebase/admin';
 
-const generateId = (prefix = 'ID') => `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+const { firestore } = initializeAdminApp();
 
-const generateMockOrders = (num: number): Order[] => {
-    return Array.from({ length: num }, (_, i) => ({
-        id: generateId('ORD'),
-        date: new Date(Date.now() - (i * 86400000 * Math.floor(Math.random() * 30))).toLocaleDateString('es-ES'),
-        items: Array.from({ length: Math.floor(Math.random() * 5) + 2 }, (_, j): OrderItem => ({
-            id: generateId('IT'),
-            product: `Artículo de Prueba ${j + 1}`,
-            quantity: Math.floor(Math.random() * 10) + 1,
-            price: parseFloat((Math.random() * 50 + 5).toFixed(2)),
-        })),
-    }));
-};
-
-let suppliers: Supplier[] = [
-    {
-        id: 'S101',
-        name: 'Tech Solutions Global',
-        contact: 'Ana Gómez',
-        phone: '555-1234',
-        orders: generateMockOrders(3),
-    },
-    {
-        id: 'S102',
-        name: 'Hardware Express',
-        contact: 'Juan Pérez',
-        phone: '555-5678',
-        orders: generateMockOrders(5),
-    },
-     {
-        id: 'S103',
-        name: 'Oficina Central',
-        contact: 'Carlos Ruiz',
-        phone: '555-8765',
-        orders: generateMockOrders(2),
-    },
-];
-
-// Simulate API latency
-const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
+const suppliersCollection = collection(firestore, 'suppliers');
 
 export async function getSuppliers(): Promise<Supplier[]> {
-    await delay(50);
-    return JSON.parse(JSON.stringify(suppliers));
-}
-
-export async function getSupplierById(id: string): Promise<Supplier | undefined> {
-    await delay(50);
-    return suppliers.find(s => s.id === id);
-}
-
-export async function addSupplier(data: Omit<Supplier, 'id'>): Promise<Supplier> {
-    await delay(100);
-    const newSupplier: Supplier = {
+  const snapshot = await getDocs(query(suppliersCollection, orderBy('name')));
+  const suppliers: Supplier[] = [];
+  for (const supplierDoc of snapshot.docs) {
+    const supplierData = supplierDoc.data() as Omit<Supplier, 'id' | 'orders'>;
+    const ordersCollection = collection(
+      firestore,
+      `suppliers/${supplierDoc.id}/orders`
+    );
+    const ordersSnapshot = await getDocs(
+      query(ordersCollection, orderBy('date', 'desc'))
+    );
+    const orders = ordersSnapshot.docs.map(orderDoc => {
+      const data = orderDoc.data();
+      return {
+        id: orderDoc.id,
         ...data,
-        id: generateId('S'),
+        date: (data.date as Timestamp).toDate().toLocaleDateString('es-ES'),
+        items: data.items || [],
+      };
+    }) as Order[];
+
+    suppliers.push({
+      id: supplierDoc.id,
+      ...supplierData,
+      orders,
+    });
+  }
+  return suppliers;
+}
+
+export async function addSupplier(
+  data: Omit<Supplier, 'id' | 'orders'> & { orders: Omit<Order, 'id'>[] }
+): Promise<Supplier> {
+  const { orders, ...supplierData } = data;
+  const newSupplierRef = doc(suppliersCollection);
+
+  const batch = writeBatch(firestore);
+
+  batch.set(newSupplierRef, {
+    ...supplierData,
+    createdAt: serverTimestamp(),
+  });
+
+  const newOrder = orders[0];
+  if (newOrder) {
+    const ordersCollection = collection(
+      firestore,
+      `suppliers/${newSupplierRef.id}/orders`
+    );
+    const orderRef = doc(ordersCollection);
+    batch.set(orderRef, {
+      ...newOrder,
+      date: new Date(),
+    });
+    
+    await batch.commit();
+
+    return {
+      id: newSupplierRef.id,
+      ...supplierData,
+      orders: [
+        {
+          ...newOrder,
+          id: orderRef.id,
+          date: new Date().toLocaleDateString('es-ES'),
+        },
+      ],
     };
-    suppliers.push(newSupplier);
-    return newSupplier;
+  }
+  
+  await batch.commit();
+  return {
+    id: newSupplierRef.id,
+    ...supplierData,
+    orders: [],
+  };
 }
 
-export async function addOrderToSupplier(supplierId: string, orderData: Omit<Order, 'id'>): Promise<Order> {
-    await delay(100);
-    const supplierIndex = suppliers.findIndex(s => s.id === supplierId);
-    if (supplierIndex === -1) {
-        throw new Error("Supplier not found");
-    }
-    const newOrder: Order = {
-        ...orderData,
-        id: generateId('ORD'),
-    };
-    suppliers[supplierIndex].orders.unshift(newOrder); // Add to the beginning
-    return newOrder;
+export async function addOrderToSupplier(
+  supplierId: string,
+  orderData: Omit<Order, 'id'>
+): Promise<Order> {
+  const ordersCollection = collection(
+    firestore,
+    `suppliers/${supplierId}/orders`
+  );
+  const orderRef = await addDoc(ordersCollection, {
+    ...orderData,
+    date: new Date(),
+  });
+
+  return {
+    id: orderRef.id,
+    ...orderData,
+    date: new Date().toLocaleDateString('es-ES'),
+  };
 }
 
-export async function updateSupplierDetails(id: string, data: Partial<Supplier>): Promise<Supplier | null> {
-    await delay(100);
-    const supplierIndex = suppliers.findIndex(s => s.id === id);
-    if (supplierIndex !== -1) {
-        suppliers[supplierIndex] = { ...suppliers[supplierIndex], ...data };
-        return suppliers[supplierIndex];
-    }
-    return null;
+export async function updateSupplierDetails(
+  supplierId: string,
+  data: Partial<Pick<Supplier, 'name' | 'contact' | 'phone'>>
+): Promise<Supplier | null> {
+  const supplierRef = doc(firestore, 'suppliers', supplierId);
+  await updateDoc(supplierRef, data);
+  const updatedDoc = await getDoc(supplierRef);
+  if (updatedDoc.exists()) {
+    return { id: updatedDoc.id, ...updatedDoc.data() } as Supplier;
+  }
+  return null;
 }
 
-export async function deleteSupplierById(id: string): Promise<void> {
-    await delay(100);
-    const initialLength = suppliers.length;
-    suppliers = suppliers.filter(s => s.id !== id);
-    if (suppliers.length === initialLength) {
-        throw new Error("Supplier not found");
-    }
+export async function deleteSupplierById(supplierId: string): Promise<void> {
+  const supplierRef = doc(firestore, 'suppliers', supplierId);
+  await deleteDoc(supplierRef);
 }

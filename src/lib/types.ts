@@ -1,13 +1,14 @@
+import { Timestamp } from "firebase/firestore";
+
 export interface OrderItem {
     id: string;
     product: string;
     quantity: number;
-    price: number;
 }
 
 export interface Order {
     id: string;
-    date: string;
+    date: string | Date | Timestamp;
     items: Omit<OrderItem, 'price'>[];
 }
 
