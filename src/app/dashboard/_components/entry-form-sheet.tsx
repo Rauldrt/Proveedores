@@ -52,7 +52,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 const itemSchema = z.object({
   id: z.string(),
   product: z.string().min(1, 'El nombre del producto es requerido.'),
-  quantity: z.coerce.number().min(1, 'La cantidad debe ser al menos 1.'),
+  quantity: z.coerce.number().min(0, 'La cantidad debe ser al menos 0.'),
   lastQuantity: z.number().optional(),
 });
 
@@ -163,27 +163,30 @@ export function EntryFormSheet({
 
   const handleBulkImport = () => {
     if (!bulkText.trim()) return;
-
-    const newItems = bulkText.split('\n')
-        .map(line => line.trim())
-        .filter(line => line)
-        .map(line => {
-            const parts = line.split(',').map(part => part.trim());
-            return {
-                id: generateId('IT'),
-                product: parts[0] || '',
-                quantity: parseInt(parts[1]) || 1,
-                lastQuantity: 0,
-            };
-        })
-        .filter(item => item.product);
-    
+  
+    const newItems = bulkText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line)
+      .map((line) => {
+        const parts = line.split(',').map((part) => part.trim());
+        const quantityValue = parseInt(parts[1], 10);
+  
+        return {
+          id: generateId('IT'),
+          product: parts[0] || '',
+          quantity: !isNaN(quantityValue) ? quantityValue : 1,
+          lastQuantity: 0,
+        };
+      })
+      .filter((item) => item.product);
+  
     if (newItems.length > 0) {
-        replace(newItems);
+      replace(newItems);
     }
     setIsBulkImport(false);
     setBulkText('');
-  }
+  };
 
   const handleStartLongPress = (index: number) => {
     if (fields.length <= 1) return;
@@ -385,3 +388,5 @@ export function EntryFormSheet({
     </Sheet>
   );
 }
+
+    
