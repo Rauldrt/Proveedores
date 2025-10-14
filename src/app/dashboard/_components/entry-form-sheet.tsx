@@ -28,6 +28,16 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -35,7 +45,7 @@ import { useEffect, useState, useTransition, useRef } from 'react';
 import type { Supplier, Order } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { createOrder, createSupplier } from '@/lib/actions';
-import { PlusCircle, Trash2 } from 'lucide-react';
+import { PlusCircle } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -101,6 +111,9 @@ export function EntryFormSheet({
   const [isPending, startTransition] = useTransition();
   const [isBulkImport, setIsBulkImport] = useState(false);
   const [bulkText, setBulkText] = useState('');
+  
+  const [itemToDelete, setItemToDelete] = useState<number | null>(null);
+  const longPressTimer = useRef<NodeJS.Timeout | null>(null);
   
   const isReplicationMode = !!replicatedOrder && !isNewSupplierMode;
 
@@ -171,6 +184,27 @@ export function EntryFormSheet({
     setIsBulkImport(false);
     setBulkText('');
   }
+
+  const handleStartLongPress = (index: number) => {
+    if (fields.length <= 1) return;
+    longPressTimer.current = setTimeout(() => {
+        setItemToDelete(index);
+    }, 700); // 700ms for long press
+  };
+
+  const handleEndLongPress = () => {
+    if (longPressTimer.current) {
+        clearTimeout(longPressTimer.current);
+        longPressTimer.current = null;
+    }
+  };
+
+  const confirmDeleteItem = () => {
+    if (itemToDelete !== null) {
+      remove(itemToDelete);
+      setItemToDelete(null);
+    }
+  };
 
   const onSubmit = (values: EntryFormValues) => {
     startTransition(async () => {
@@ -268,19 +302,29 @@ export function EntryFormSheet({
                             Modifica la columna "Cant. Nueva" para ajustar el pedido.
                             </p>
                         )}
+                        <p className="text-xs text-muted-foreground mb-2">
+                            Mantén presionado sobre una fila para eliminar un artículo.
+                        </p>
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead className="w-[50%] sm:w-[60%]">Artículo</TableHead>
+                                    <TableHead className="w-[65%] sm:w-[70%]">Artículo</TableHead>
                                     {isReplicationMode && <TableHead className="text-center">Cant. Hist. <br/> ({replicatedOrder?.date})</TableHead>}
                                     <TableHead>Cant. Nueva</TableHead>
-                                    <TableHead className="w-10 sm:w-12"></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {fields.map((field, index) => {
                                     return (
-                                        <TableRow key={field.id}>
+                                        <TableRow 
+                                            key={field.id}
+                                            onMouseDown={() => handleStartLongPress(index)}
+                                            onMouseUp={handleEndLongPress}
+                                            onMouseLeave={handleEndLongPress}
+                                            onTouchStart={() => handleStartLongPress(index)}
+                                            onTouchEnd={handleEndLongPress}
+                                            className={fields.length > 1 ? 'cursor-pointer' : ''}
+                                        >
                                             <TableCell className="pr-1 align-top whitespace-normal break-words">
                                                 <FormField
                                                   control={form.control}
@@ -299,13 +343,6 @@ export function EntryFormSheet({
                                             )}
                                             <TableCell className="px-1 align-top">
                                                 <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (<Input type="number" {...field} className="w-20"/>)} />
-                                            </TableCell>
-                                            <TableCell className="pl-1 align-top">
-                                                {fields.length > 1 && (
-                                                <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
-                                                )}
                                             </TableCell>
                                         </TableRow>
                                     );
@@ -328,9 +365,23 @@ export function EntryFormSheet({
             </SheetFooter>
           </form>
         </Form>
+        <AlertDialog open={itemToDelete !== null} onOpenChange={(open) => !open && setItemToDelete(null)}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>¿Eliminar este artículo?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Esta acción no se puede deshacer. El artículo se eliminará del pedido.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={() => setItemToDelete(null)}>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={confirmDeleteItem} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                        Eliminar
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
       </SheetContent>
     </Sheet>
   );
 }
-
-    
