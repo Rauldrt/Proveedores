@@ -25,10 +25,10 @@ export function ManagementClient({ initialSuppliers }: ManagementClientProps) {
 
   useEffect(() => {
     setSuppliers(initialSuppliers);
-    if (!activeSupplierId && initialSuppliers.length > 0) {
+    if (!isMobile && !activeSupplierId && initialSuppliers.length > 0) {
       setActiveSupplierId(initialSuppliers[0].id);
     }
-  }, [initialSuppliers, activeSupplierId]);
+  }, [initialSuppliers, activeSupplierId, isMobile]);
   
   const [isAddingNewSupplier, setIsAddingNewSupplier] = useState(false);
   const [isAddingNewOrder, setIsAddingNewOrder] = useState(false);
