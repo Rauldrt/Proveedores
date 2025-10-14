@@ -116,11 +116,11 @@ export function EntryFormSheet({
       name: '',
       contact: '',
       phone: '',
-      items: [{ id: generateId('IT'), product: '', quantity: 1, lastQuantity: 0 }],
+      items: [],
     },
   });
   
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, replace } = useFieldArray({
     control: form.control,
     name: "items",
   });
@@ -131,18 +131,22 @@ export function EntryFormSheet({
       setIsBulkImport(false);
       setBulkText('');
       
-      let initialItems = [{ id: generateId('IT'), product: '', quantity: 1, lastQuantity: 0 }];
+      let initialItems;
 
       if (isReplicationMode && replicatedOrder) {
         initialItems = replicatedOrder.items.map(item => ({
           ...item,
           id: generateId('IT'),
           lastQuantity: item.quantity,
+          quantity: item.quantity, // Pre-fill new quantity with old one
         }));
+        replace(initialItems);
+      } else {
+        replace([{ id: generateId('IT'), product: '', quantity: 1, lastQuantity: 0 }]);
       }
-      form.setValue('items', initialItems);
     }
-  }, [isOpen, isNewSupplierMode, replicatedOrder, form, isReplicationMode]);
+  }, [isOpen, isNewSupplierMode, replicatedOrder, form, isReplicationMode, replace]);
+
 
   const handleBulkImport = () => {
     if (!bulkText.trim()) return;
@@ -162,7 +166,7 @@ export function EntryFormSheet({
         .filter(item => item.product);
     
     if (newItems.length > 0) {
-        form.setValue('items', newItems);
+        replace(newItems);
     }
     setIsBulkImport(false);
     setBulkText('');
@@ -177,7 +181,7 @@ export function EntryFormSheet({
             phone: values.phone || '',
             orders: [{
                 date: new Date().toLocaleDateString('es-ES'),
-                items: values.items.map(({id, lastQuantity, ...item}) => ({...item, price: 0})),
+                items: values.items.map(({id, lastQuantity, ...item}) => ({...item})),
             }]
         };
         const result = await createSupplier(supplierData);
@@ -191,7 +195,7 @@ export function EntryFormSheet({
         if (!activeSupplier) return;
         const orderData = {
             date: new Date().toLocaleDateString('es-ES'),
-            items: values.items.map(({id, lastQuantity, ...item}) => ({...item, price: 0})),
+            items: values.items.map(({id, lastQuantity, ...item}) => ({...item})),
         };
         const result = await createOrder(activeSupplier.id, orderData);
         if (result.success) {
@@ -277,7 +281,7 @@ export function EntryFormSheet({
                                 {fields.map((field, index) => {
                                     return (
                                         <TableRow key={field.id}>
-                                            <TableCell className="pr-1 align-top">
+                                            <TableCell className="pr-1 align-top whitespace-normal break-words">
                                                 <FormField
                                                   control={form.control}
                                                   name={`items.${index}.product`}
@@ -328,3 +332,5 @@ export function EntryFormSheet({
     </Sheet>
   );
 }
+
+    

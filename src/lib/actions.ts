@@ -10,7 +10,7 @@ import {
 import type { Order, Supplier } from './types';
 
 export async function createSupplier(
-  data: Omit<Supplier, 'id' | 'orders'> & { orders: Order[] }
+  data: Omit<Supplier, 'id' | 'orders'> & { orders: Omit<Order, 'id'>[] }
 ) {
   try {
     const newSupplier = await addSupplier(data);
@@ -80,3 +80,5 @@ export async function deleteSupplier(supplierId: string) {
     };
   }
 }
+
+    
