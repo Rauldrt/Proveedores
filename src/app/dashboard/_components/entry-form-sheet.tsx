@@ -31,7 +31,7 @@ import {
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition, useRef } from 'react';
 import type { Supplier, Order } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { createOrder, createSupplier } from '@/lib/actions';
@@ -64,6 +64,31 @@ interface EntryFormSheetProps {
 }
 
 const generateId = (prefix = 'ID') => `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+function TextareaAutosize({ field, ...props }: { field: any, [key: string]: any }) {
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+    useEffect(() => {
+        if (textareaRef.current) {
+            textareaRef.current.style.height = 'auto';
+            textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+        }
+    }, [field.value]);
+
+    return (
+        <Textarea
+            ref={textareaRef}
+            rows={1}
+            {...field}
+            {...props}
+            onInput={(e) => {
+                const target = e.target as HTMLTextAreaElement;
+                target.style.height = 'auto';
+                target.style.height = `${target.scrollHeight}px`;
+            }}
+        />
+    );
+}
 
 export function EntryFormSheet({
   isOpen,
@@ -113,7 +138,6 @@ export function EntryFormSheet({
           ...item,
           id: generateId('IT'),
           lastQuantity: item.quantity,
-          price: 0, // We are not using price here
         }));
       }
       form.setValue('items', initialItems);
@@ -253,16 +277,26 @@ export function EntryFormSheet({
                                 {fields.map((field, index) => {
                                     return (
                                         <TableRow key={field.id}>
-                                            <TableCell className="pr-1 whitespace-normal break-words">
-                                                <FormField control={form.control} name={`items.${index}.product`} render={({ field }) => (<Input {...field} placeholder="Nombre producto..."/>)} />
+                                            <TableCell className="pr-1 align-top">
+                                                <FormField
+                                                  control={form.control}
+                                                  name={`items.${index}.product`}
+                                                  render={({ field }) => (
+                                                    <TextareaAutosize
+                                                        field={field}
+                                                        placeholder="Nombre producto..."
+                                                        className="resize-none overflow-hidden"
+                                                    />
+                                                  )}
+                                                />
                                             </TableCell>
                                             {isReplicationMode && (
-                                                <TableCell className="text-center font-medium">{field.lastQuantity}</TableCell>
+                                                <TableCell className="text-center font-medium align-top pt-5">{field.lastQuantity}</TableCell>
                                             )}
-                                            <TableCell className="px-1">
+                                            <TableCell className="px-1 align-top">
                                                 <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (<Input type="number" {...field} className="w-20"/>)} />
                                             </TableCell>
-                                            <TableCell className="pl-1">
+                                            <TableCell className="pl-1 align-top">
                                                 {fields.length > 1 && (
                                                 <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
                                                     <Trash2 className="h-4 w-4 text-destructive" />
