@@ -1,36 +1,24 @@
 
 import { initializeApp, getApps, getApp, App } from 'firebase-admin/app';
 import { getFirestore, Firestore } from 'firebase-admin/firestore';
-import { getAuth, Auth } from 'firebase-admin/auth';
 import { firebaseConfig } from './config';
+import { credential } from 'firebase-admin';
 
-let firestore: Firestore;
-let auth: Auth;
-let adminApp: App;
-
-function initializeAdminApp() {
-  if (!getApps().some(app => app.name === 'admin')) {
-    adminApp = initializeApp(
-      {
-        projectId: firebaseConfig.projectId,
-      },
-      'admin'
-    );
-  } else {
-    adminApp = getApp('admin');
+// This function ensures a single instance of the admin app is initialized.
+function getAdminApp(): App {
+  const adminApp = getApps().find(app => app.name === 'admin');
+  if (adminApp) {
+    return adminApp;
   }
-
-  firestore = getFirestore(adminApp);
-  auth = getAuth(adminApp);
-
-  return { adminApp, firestore, auth };
+  // If GOOGLE_APPLICATION_CREDENTIALS is set, it will be used automatically.
+  // Otherwise, you might need to provide credentials explicitly, especially in local dev without the emulator.
+  return initializeApp({
+    projectId: firebaseConfig.projectId,
+    // credential: credential.applicationDefault(), // Use this if you have service account keys set up
+  }, 'admin');
 }
 
-function getAdminFirestore(): Firestore {
-  if (firestore) {
-    return firestore;
-  }
-  return initializeAdminApp().firestore;
+// This function gets the Firestore instance from the initialized admin app.
+export function getAdminFirestore(): Firestore {
+  return getFirestore(getAdminApp());
 }
-
-export { getAdminFirestore };

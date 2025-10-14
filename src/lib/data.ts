@@ -12,22 +12,16 @@ import {
   orderBy,
   Timestamp,
   writeBatch,
-  CollectionReference
 } from 'firebase/firestore';
 import type { Supplier, Order } from './types';
 import { getAdminFirestore } from '@/firebase/admin';
 
-async function getSuppliersCollection() {
-    const firestore = getAdminFirestore();
-    return collection(firestore, 'suppliers');
-}
-
 export async function getSuppliers(): Promise<Supplier[]> {
   const firestore = getAdminFirestore();
-  const suppliersCollection = await getSuppliersCollection();
+  const suppliersCollection = collection(firestore, 'suppliers');
   const snapshot = await getDocs(query(suppliersCollection, orderBy('name')));
-  const suppliers: Supplier[] = [];
-  for (const supplierDoc of snapshot.docs) {
+
+  const suppliersPromises = snapshot.docs.map(async (supplierDoc) => {
     const supplierData = supplierDoc.data() as Omit<Supplier, 'id' | 'orders'>;
     const ordersCollection = collection(
       firestore,
@@ -38,32 +32,34 @@ export async function getSuppliers(): Promise<Supplier[]> {
     );
     const orders = ordersSnapshot.docs.map(orderDoc => {
       const data = orderDoc.data();
+      const dateValue = data.date;
       return {
         id: orderDoc.id,
         ...data,
-        date: (data.date as Timestamp).toDate().toLocaleDateString('es-ES'),
+        date: dateValue instanceof Timestamp ? dateValue.toDate().toLocaleDateString('es-ES') : String(dateValue),
         items: data.items || [],
       };
     }) as Order[];
 
-    suppliers.push({
+    return {
       id: supplierDoc.id,
       ...supplierData,
       orders,
-    });
-  }
-  return suppliers;
+    };
+  });
+
+  return Promise.all(suppliersPromises);
 }
 
 export async function addSupplier(
   data: Omit<Supplier, 'id' | 'orders'> & { orders: Omit<Order, 'id'>[] }
 ): Promise<Supplier> {
   const firestore = getAdminFirestore();
-  const suppliersCollection = await getSuppliersCollection();
   const { orders, ...supplierData } = data;
-  const newSupplierRef = doc(suppliersCollection);
-
+  
   const batch = writeBatch(firestore);
+  
+  const newSupplierRef = doc(collection(firestore, 'suppliers'));
 
   batch.set(newSupplierRef, {
     ...supplierData,
@@ -71,37 +67,32 @@ export async function addSupplier(
   });
 
   const newOrder = orders[0];
+  let createdOrder: Order | null = null;
+
   if (newOrder) {
     const ordersCollection = collection(
       firestore,
       `suppliers/${newSupplierRef.id}/orders`
     );
     const orderRef = doc(ordersCollection);
+    const orderDate = new Date();
     batch.set(orderRef, {
       ...newOrder,
-      date: new Date(),
+      date: Timestamp.fromDate(orderDate),
     });
-    
-    await batch.commit();
-
-    return {
-      id: newSupplierRef.id,
-      ...supplierData,
-      orders: [
-        {
-          ...newOrder,
-          id: orderRef.id,
-          date: new Date().toLocaleDateString('es-ES'),
-        },
-      ],
+    createdOrder = {
+      ...newOrder,
+      id: orderRef.id,
+      date: orderDate.toLocaleDateString('es-ES'),
     };
   }
   
   await batch.commit();
+
   return {
     id: newSupplierRef.id,
     ...supplierData,
-    orders: [],
+    orders: createdOrder ? [createdOrder] : [],
   };
 }
 
@@ -114,15 +105,16 @@ export async function addOrderToSupplier(
     firestore,
     `suppliers/${supplierId}/orders`
   );
+  const orderDate = new Date();
   const orderRef = await addDoc(ordersCollection, {
     ...orderData,
-    date: new Date(),
+    date: Timestamp.fromDate(orderDate),
   });
 
   return {
     id: orderRef.id,
     ...orderData,
-    date: new Date().toLocaleDateString('es-ES'),
+    date: orderDate.toLocaleDateString('es-ES'),
   };
 }
 
@@ -132,9 +124,13 @@ export async function updateSupplierDetails(
 ): Promise<Supplier | null> {
   const firestore = getAdminFirestore();
   const supplierRef = doc(firestore, 'suppliers', supplierId);
-  await updateDoc(supplierRef, data);
+  await updateDoc(supplierRef, {
+    ...data,
+    updatedAt: serverTimestamp()
+  });
   const updatedDoc = await getDoc(supplierRef);
   if (updatedDoc.exists()) {
+    // Note: this won't return orders, as they are a subcollection
     return { id: updatedDoc.id, ...updatedDoc.data() } as Supplier;
   }
   return null;
@@ -143,5 +139,15 @@ export async function updateSupplierDetails(
 export async function deleteSupplierById(supplierId: string): Promise<void> {
   const firestore = getAdminFirestore();
   const supplierRef = doc(firestore, 'suppliers', supplierId);
+  
+  // Also delete subcollections if necessary (e.g., orders)
+  const ordersCollection = collection(firestore, `suppliers/${supplierId}/orders`);
+  const ordersSnapshot = await getDocs(ordersCollection);
+  const batch = writeBatch(firestore);
+  ordersSnapshot.forEach(doc => {
+      batch.delete(doc.ref);
+  });
+  await batch.commit();
+
   await deleteDoc(supplierRef);
 }
