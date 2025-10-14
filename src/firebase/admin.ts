@@ -1,12 +1,26 @@
 import { initializeApp, getApps, App, cert } from 'firebase-admin/app';
 import { getFirestore, Firestore } from 'firebase-admin/firestore';
 
-// Esta es la forma más robusta de manejar la inicialización en un entorno serverless como Next.js.
-// Se verifica si ya existe una app para no inicializarla múltiples veces.
-// https://firebase.google.com/docs/admin/setup#initialize-sdk
+function initializeAdminApp(): App {
+  const apps = getApps();
+  if (apps.length) {
+    return apps[0]!;
+  }
+  
+  // En un entorno de producción (como App Hosting), las credenciales se infieren automáticamente.
+  // Para desarrollo local, GOOGLE_APPLICATION_CREDENTIALS debe apuntar a tu archivo de clave de cuenta de servicio.
+  const serviceAccount = process.env.GOOGLE_APPLICATION_CREDENTIALS 
+    ? JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS)
+    : undefined;
+
+  return initializeApp({
+    credential: serviceAccount ? cert(serviceAccount) : undefined,
+  });
+}
+
+const adminApp = initializeAdminApp();
+const db: Firestore = getFirestore(adminApp);
 
 export function getAdminFirestore(): Firestore {
-  const apps = getApps();
-  const adminApp = !apps.length ? initializeApp() : apps[0]!;
-  return getFirestore(adminApp);
+  return db;
 }
