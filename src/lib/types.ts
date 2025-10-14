@@ -1,5 +1,3 @@
-import { Timestamp } from "firebase/firestore";
-
 export interface OrderItem {
     id: string;
     product: string;
@@ -8,7 +6,7 @@ export interface OrderItem {
 
 export interface Order {
     id: string;
-    date: string | Date | Timestamp;
+    date: string | Date; // Server timestamp will be a Date object or a string after formatting.
     items: Omit<OrderItem, 'price'>[];
 }
 

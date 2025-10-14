@@ -12,7 +12,7 @@ import {
   orderBy,
   Timestamp,
   writeBatch,
-} from 'firebase/firestore';
+} from 'firebase-admin/firestore';
 import type { Supplier, Order } from './types';
 import { getAdminFirestore } from '@/firebase/admin';
 
