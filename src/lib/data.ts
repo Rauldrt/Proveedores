@@ -143,11 +143,21 @@ export async function deleteSupplierById(supplierId: string): Promise<void> {
   // Also delete subcollections if necessary (e.g., orders)
   const ordersCollection = collection(firestore, `suppliers/${supplierId}/orders`);
   const ordersSnapshot = await getDocs(ordersCollection);
+  
   const batch = writeBatch(firestore);
-  ordersSnapshot.forEach(doc => {
-      batch.delete(doc.ref);
-  });
-  await batch.commit();
 
-  await deleteDoc(supplierRef);
+  // Delete items subcollection for each order
+  for (const orderDoc of ordersSnapshot.docs) {
+    const itemsCollection = collection(firestore, `suppliers/${supplierId}/orders/${orderDoc.id}/items`);
+    const itemsSnapshot = await getDocs(itemsCollection);
+    itemsSnapshot.forEach(itemDoc => {
+      batch.delete(itemDoc.ref);
+    });
+    batch.delete(orderDoc.ref);
+  }
+
+  // Finally, delete the supplier itself
+  batch.delete(supplierRef);
+  
+  await batch.commit();
 }
