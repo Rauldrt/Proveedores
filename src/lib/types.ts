@@ -8,7 +8,7 @@ export interface OrderItem {
 export interface Order {
     id: string;
     date: string;
-    items: OrderItem[];
+    items: Omit<OrderItem, 'price'>[];
 }
 
 export interface Supplier {

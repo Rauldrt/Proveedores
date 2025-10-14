@@ -16,8 +16,8 @@ interface OrderHistoryItemProps {
 export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHistoryItemProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const totalAmount = useMemo(() => {
-    return order.items.reduce((sum, item) => sum + item.quantity * item.price, 0);
+  const totalItems = useMemo(() => {
+    return order.items.reduce((sum, item) => sum + item.quantity, 0);
   }, [order.items]);
 
   const handleExportOrderPdf = (e: React.MouseEvent) => {
@@ -55,23 +55,20 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
     `);
     printWindow.document.write('<h2>Detalle de Artículos</h2>');
     printWindow.document.write('<table>');
-    printWindow.document.write('<thead><tr><th>Artículo</th><th>Cantidad</th><th>Precio Unitario</th><th>Subtotal</th></tr></thead>');
+    printWindow.document.write('<thead><tr><th>Artículo</th><th>Cantidad</th></tr></thead>');
     printWindow.document.write('<tbody>');
 
     order.items.forEach(item => {
-      const subtotal = (item.quantity * item.price).toFixed(2);
       printWindow.document.write(`
             <tr>
                 <td>${item.product}</td>
                 <td>${item.quantity}</td>
-                <td>$${item.price.toFixed(2)}</td>
-                <td>$${subtotal}</td>
             </tr>
         `);
     });
 
     printWindow.document.write('</tbody></table>');
-    printWindow.document.write(`<p class="total">Monto Total del Pedido: $${totalAmount.toFixed(2)}</p>`);
+    printWindow.document.write(`<p class="total">Cantidad Total de Artículos: ${totalItems}</p>`);
     printWindow.document.write('</body></html>');
     printWindow.document.close();
 
@@ -97,7 +94,7 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
                     <span className="font-semibold text-foreground">Fecha: {order.date}</span>
                     <p className="text-sm text-muted-foreground block sm:hidden">ID: {order.id}</p>
                   </div>
-                  <Badge variant="secondary" className="whitespace-nowrap mt-1 sm:mt-0 w-fit">Total: ${totalAmount.toFixed(2)}</Badge>
+                  <Badge variant="secondary" className="whitespace-nowrap mt-1 sm:mt-0 w-fit">{totalItems} artículos</Badge>
                 </div>
             </AccordionTrigger>
             <div className="flex items-center gap-1 sm:gap-2">
@@ -117,8 +114,6 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
                     <TableRow>
                         <TableHead>Artículo</TableHead>
                         <TableHead className="text-right">Cant.</TableHead>
-                        <TableHead className="text-right">Precio</TableHead>
-                        <TableHead className="text-right">Subtotal</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -126,16 +121,14 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
                         <TableRow key={item.id}>
                             <TableCell className="font-medium pr-1 whitespace-normal break-words">{item.product}</TableCell>
                             <TableCell className="text-right px-2">{item.quantity}</TableCell>
-                            <TableCell className="text-right px-2">${item.price.toFixed(2)}</TableCell>
-                            <TableCell className="text-right font-semibold pl-1">${(item.quantity * item.price).toFixed(2)}</TableCell>
                         </TableRow>
                     ))}
                 </TableBody>
                 <TableFooter>
                     <TableRow className="bg-secondary/50 hover:bg-secondary/50">
-                        <TableCell colSpan={3} className="text-right font-bold text-lg">TOTAL</TableCell>
+                        <TableCell className="text-right font-bold text-lg">TOTAL</TableCell>
                         <TableCell className="text-right font-extrabold text-lg text-primary-foreground/90">
-                           ${totalAmount.toFixed(2)}
+                           {totalItems}
                         </TableCell>
                     </TableRow>
                 </TableFooter>
