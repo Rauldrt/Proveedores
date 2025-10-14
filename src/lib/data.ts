@@ -7,23 +7,24 @@ import {
   addDoc,
   updateDoc,
   deleteDoc,
-  runTransaction,
   serverTimestamp,
   query,
   orderBy,
-  where,
   Timestamp,
   writeBatch,
+  CollectionReference
 } from 'firebase/firestore';
-import { getFirestore } from 'firebase-admin/firestore';
 import type { Supplier, Order } from './types';
-import { initializeAdminApp } from '@/firebase/admin';
+import { getAdminFirestore } from '@/firebase/admin';
 
-const { firestore } = initializeAdminApp();
-
-const suppliersCollection = collection(firestore, 'suppliers');
+async function getSuppliersCollection() {
+    const firestore = getAdminFirestore();
+    return collection(firestore, 'suppliers');
+}
 
 export async function getSuppliers(): Promise<Supplier[]> {
+  const firestore = getAdminFirestore();
+  const suppliersCollection = await getSuppliersCollection();
   const snapshot = await getDocs(query(suppliersCollection, orderBy('name')));
   const suppliers: Supplier[] = [];
   for (const supplierDoc of snapshot.docs) {
@@ -57,6 +58,8 @@ export async function getSuppliers(): Promise<Supplier[]> {
 export async function addSupplier(
   data: Omit<Supplier, 'id' | 'orders'> & { orders: Omit<Order, 'id'>[] }
 ): Promise<Supplier> {
+  const firestore = getAdminFirestore();
+  const suppliersCollection = await getSuppliersCollection();
   const { orders, ...supplierData } = data;
   const newSupplierRef = doc(suppliersCollection);
 
@@ -106,6 +109,7 @@ export async function addOrderToSupplier(
   supplierId: string,
   orderData: Omit<Order, 'id'>
 ): Promise<Order> {
+  const firestore = getAdminFirestore();
   const ordersCollection = collection(
     firestore,
     `suppliers/${supplierId}/orders`
@@ -126,6 +130,7 @@ export async function updateSupplierDetails(
   supplierId: string,
   data: Partial<Pick<Supplier, 'name' | 'contact' | 'phone'>>
 ): Promise<Supplier | null> {
+  const firestore = getAdminFirestore();
   const supplierRef = doc(firestore, 'suppliers', supplierId);
   await updateDoc(supplierRef, data);
   const updatedDoc = await getDoc(supplierRef);
@@ -136,6 +141,7 @@ export async function updateSupplierDetails(
 }
 
 export async function deleteSupplierById(supplierId: string): Promise<void> {
+  const firestore = getAdminFirestore();
   const supplierRef = doc(firestore, 'suppliers', supplierId);
   await deleteDoc(supplierRef);
 }

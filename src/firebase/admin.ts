@@ -1,29 +1,36 @@
+
 import { initializeApp, getApps, getApp, App } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
-import { getAuth } from 'firebase-admin/auth';
+import { getFirestore, Firestore } from 'firebase-admin/firestore';
+import { getAuth, Auth } from 'firebase-admin/auth';
 import { firebaseConfig } from './config';
 
+let firestore: Firestore;
+let auth: Auth;
+let adminApp: App;
+
 function initializeAdminApp() {
-  if (getApps().some(app => app.name === 'admin')) {
-    return getSdks(getApp('admin'));
+  if (!getApps().some(app => app.name === 'admin')) {
+    adminApp = initializeApp(
+      {
+        projectId: firebaseConfig.projectId,
+      },
+      'admin'
+    );
+  } else {
+    adminApp = getApp('admin');
   }
 
-  const adminApp = initializeApp(
-    {
-      projectId: firebaseConfig.projectId,
-    },
-    'admin'
-  );
+  firestore = getFirestore(adminApp);
+  auth = getAuth(adminApp);
 
-  return getSdks(adminApp);
+  return { adminApp, firestore, auth };
 }
 
-function getSdks(app: App) {
-  return {
-    app,
-    firestore: getFirestore(app),
-    auth: getAuth(app),
-  };
+function getAdminFirestore(): Firestore {
+  if (firestore) {
+    return firestore;
+  }
+  return initializeAdminApp().firestore;
 }
 
-export { initializeAdminApp };
+export { getAdminFirestore };
