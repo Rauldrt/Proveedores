@@ -1,23 +1,24 @@
 import { initializeApp, getApps, App, credential } from 'firebase-admin/app';
 import { getFirestore, Firestore } from 'firebase-admin/firestore';
 
-let adminApp: App;
+let app: App;
 let firestore: Firestore;
 
 function initializeAdminApp() {
   if (!getApps().length) {
-    adminApp = initializeApp({
+    app = initializeApp({
       credential: credential.applicationDefault(),
     });
   } else {
-    adminApp = getApps()[0]!;
+    app = getApps()[0]!;
   }
-  firestore = getFirestore(adminApp);
+  firestore = getFirestore(app);
 }
 
+// Initialize on first load.
+initializeAdminApp();
+
 export function getAdminFirestore(): Firestore {
-  if (!firestore) {
-    initializeAdminApp();
-  }
+  // This function now simply returns the initialized instance.
   return firestore;
 }
