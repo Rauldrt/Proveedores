@@ -44,10 +44,11 @@ import * as z from 'zod';
 import { useEffect, useState, useTransition, useRef } from 'react';
 import type { Supplier, Order } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { createOrder, createSupplier } from '@/lib/actions';
+import { createOrder, createSupplier } from '@/lib/client-actions';
 import { PlusCircle } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useFirestore } from '@/firebase';
 
 const itemSchema = z.object({
   id: z.string(),
@@ -107,6 +108,7 @@ export function EntryFormSheet({
   activeSupplier,
   replicatedOrder,
 }: EntryFormSheetProps) {
+  const db = useFirestore();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [isBulkImport, setIsBulkImport] = useState(false);
@@ -221,10 +223,10 @@ export function EntryFormSheet({
                 items: values.items.map(({id, lastQuantity, ...item}) => ({...item})),
             }]
         };
-        const result = await createSupplier(supplierData);
+        const result = await createSupplier(db, supplierData);
         if (result.success) {
             toast({ title: 'Éxito', description: result.message });
-            onClose(result.supplier?.id);
+            onClose(result.supplierId);
         } else {
             toast({ title: 'Error', description: result.message, variant: 'destructive'});
         }
@@ -234,7 +236,7 @@ export function EntryFormSheet({
             date: new Date().toLocaleDateString('es-ES'),
             items: values.items.map(({id, lastQuantity, ...item}) => ({...item})),
         };
-        const result = await createOrder(activeSupplier.id, orderData);
+        const result = await createOrder(db, activeSupplier.id, orderData);
         if (result.success) {
             toast({ title: 'Éxito', description: result.message });
             onClose();
@@ -252,7 +254,7 @@ export function EntryFormSheet({
             : 'Agregar Nuevo Pedido';
 
   return (
-    <Sheet open={isOpen} onOpenChange={onClose}>
+    <Sheet open={isOpen} onOpenChange={() => onClose()}>
       <SheetContent className="sm:max-w-xl w-full flex flex-col">
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
@@ -388,5 +390,3 @@ export function EntryFormSheet({
     </Sheet>
   );
 }
-
-    

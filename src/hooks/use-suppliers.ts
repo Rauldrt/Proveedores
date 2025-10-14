@@ -1,0 +1,88 @@
+'use client';
+import { useState, useEffect, useCallback } from 'react';
+import { collection, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import type { Supplier, Order } from '@/lib/types';
+
+export function useSuppliers() {
+  const db = useFirestore();
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const refetchSuppliers = useCallback(() => {
+    setIsLoading(true);
+    const q = query(collection(db, 'suppliers'), orderBy('name'));
+
+    const unsubscribe = onSnapshot(
+      q,
+      (querySnapshot) => {
+        const suppliersData: Omit<Supplier, 'orders'>[] = [];
+        querySnapshot.forEach((doc) => {
+          suppliersData.push({ id: doc.id, ...doc.data() } as Omit<Supplier, 'orders'>);
+        });
+
+        const suppliersWithOrders: Supplier[] = [];
+        let pendingOrders = suppliersData.length;
+
+        if (suppliersData.length === 0) {
+            setSuppliers([]);
+            setIsLoading(false);
+            return;
+        }
+
+        suppliersData.forEach((supplier) => {
+          const ordersQuery = query(collection(db, `suppliers/${supplier.id}/orders`), orderBy('date', 'desc'));
+          onSnapshot(ordersQuery, (ordersSnapshot) => {
+            const orders: Order[] = [];
+            ordersSnapshot.forEach((orderDoc) => {
+              const data = orderDoc.data();
+              const dateValue = data.date;
+              let dateString: string;
+              if (dateValue instanceof Timestamp) {
+                dateString = dateValue.toDate().toLocaleDateString('es-ES');
+              } else {
+                dateString = new Date(dateValue).toLocaleDateString('es-ES');
+              }
+              orders.push({ id: orderDoc.id, ...data, date: dateString } as Order);
+            });
+
+            const existingSupplierIndex = suppliersWithOrders.findIndex(s => s.id === supplier.id);
+            if (existingSupplierIndex > -1) {
+              suppliersWithOrders[existingSupplierIndex].orders = orders;
+            } else {
+               suppliersWithOrders.push({ ...supplier, orders });
+            }
+            
+            // This logic is tricky with real-time updates.
+            // We'll update the state every time any supplier's orders change.
+            setSuppliers([...suppliersWithOrders].sort((a,b) => a.name.localeCompare(b.name)));
+            
+            if (pendingOrders > 0) {
+                pendingOrders--;
+                if (pendingOrders === 0) {
+                    setIsLoading(false);
+                }
+            }
+          });
+        });
+      },
+      (error) => {
+        console.error("Error fetching suppliers:", error);
+        setIsLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [db]);
+
+  useEffect(() => {
+    const unsubscribe = refetchSuppliers();
+    return () => {
+      if (typeof unsubscribe === 'function') {
+        unsubscribe();
+      }
+    };
+  }, [refetchSuppliers]);
+
+  return { suppliers, isLoading, refetchSuppliers };
+}

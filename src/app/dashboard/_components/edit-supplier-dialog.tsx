@@ -16,8 +16,9 @@ import * as z from 'zod';
 import { useEffect } from 'react';
 import type { Supplier } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { updateSupplier } from '@/lib/actions';
+import { updateSupplier } from '@/lib/client-actions';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { useFirestore } from '@/firebase';
 
 interface EditSupplierDialogProps {
   isOpen: boolean;
@@ -32,6 +33,7 @@ const formSchema = z.object({
 });
 
 export function EditSupplierDialog({ isOpen, onClose, supplier }: EditSupplierDialogProps) {
+  const db = useFirestore();
   const { toast } = useToast();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -53,7 +55,7 @@ export function EditSupplierDialog({ isOpen, onClose, supplier }: EditSupplierDi
   }, [supplier, isOpen, form]);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    const result = await updateSupplier(supplier.id, values);
+    const result = await updateSupplier(db, supplier.id, values);
     if (result.success) {
       toast({
         title: "Éxito",

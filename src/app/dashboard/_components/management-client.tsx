@@ -6,58 +6,46 @@ import { SupplierList } from './supplier-list';
 import { SupplierDetails } from './supplier-details';
 import { EntryFormSheet } from './entry-form-sheet';
 import { EditSupplierDialog } from './edit-supplier-dialog';
-import { PackageOpen, ArrowLeft } from 'lucide-react';
+import { PackageOpen, ArrowLeft, Loader2 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { getSuppliers } from '@/lib/data';
+import { useSuppliers } from '@/hooks/use-suppliers';
+import {
+  createSupplier,
+  createOrder,
+  updateSupplier,
+  deleteSupplier,
+} from '@/lib/client-actions';
 
 interface ManagementClientProps {
-  initialSuppliers: Supplier[];
+  initialSuppliers: Supplier[]; // Will be empty, data is fetched client-side
 }
 
-export function ManagementClient({ initialSuppliers: serverInitialSuppliers }: ManagementClientProps) {
-  const [suppliers, setSuppliers] = useState<Supplier[]>(serverInitialSuppliers);
-  const [activeSupplierId, setActiveSupplierId] = useState<string | null>(
-    serverInitialSuppliers.length > 0 ? serverInitialSuppliers[0].id : null
-  );
-  
+export function ManagementClient({ initialSuppliers }: ManagementClientProps) {
+  const { suppliers, isLoading: isLoadingSuppliers, refetchSuppliers } = useSuppliers();
+  const [activeSupplierId, setActiveSupplierId] = useState<string | null>(null);
+
   const isMobile = useIsMobile();
 
   useEffect(() => {
-    // This effect ensures that if the server-provided list changes (e.g., via revalidation),
-    // the client state is updated. It also handles the initial selection logic robustly.
-    setSuppliers(serverInitialSuppliers);
-
-    const currentActive = serverInitialSuppliers.find(s => s.id === activeSupplierId);
-
-    // If there is no active supplier OR the current active supplier is no longer in the list
-    if ((!currentActive || !activeSupplierId) && serverInitialSuppliers.length > 0 && !isMobile) {
-      // Default to selecting the first supplier in the list on desktop
-      setActiveSupplierId(serverInitialSuppliers[0].id);
-    } else if (serverInitialSuppliers.length === 0) {
-      // If the list becomes empty, clear the active supplier
+    // This effect handles the initial selection of a supplier once data is loaded.
+    if (!isLoadingSuppliers && suppliers.length > 0) {
+      // If there's no active supplier or the active one is no longer in the list,
+      // select the first one by default on desktop.
+      const currentActiveExists = suppliers.some(s => s.id === activeSupplierId);
+      if (!currentActiveExists && !isMobile) {
+        setActiveSupplierId(suppliers[0].id);
+      }
+    } else if (!isLoadingSuppliers && suppliers.length === 0) {
+      // If the list of suppliers is empty, clear the active selection.
       setActiveSupplierId(null);
     }
-  }, [serverInitialSuppliers, isMobile]);
+  }, [suppliers, isLoadingSuppliers, activeSupplierId, isMobile]);
 
-
-  const refreshSuppliers = async () => {
-    const freshSuppliers = await getSuppliers();
-    setSuppliers(freshSuppliers);
-
-    const currentActiveExists = freshSuppliers.some(s => s.id === activeSupplierId);
-    if (!currentActiveExists && freshSuppliers.length > 0) {
-      setActiveSupplierId(freshSuppliers[0].id);
-    } else if (freshSuppliers.length === 0) {
-      setActiveSupplierId(null);
-    }
-  };
-  
   const [isAddingNewSupplier, setIsAddingNewSupplier] = useState(false);
   const [isAddingNewOrder, setIsAddingNewOrder] = useState(false);
   const [replicatedOrderData, setReplicatedOrderData] = useState<Order | null>(null);
-
   const [isEditingSupplier, setIsEditingSupplier] = useState(false);
 
   const activeSupplier = useMemo(() => {
@@ -69,37 +57,44 @@ export function ManagementClient({ initialSuppliers: serverInitialSuppliers }: M
     setIsAddingNewOrder(false);
     setReplicatedOrderData(null);
   };
-  
+
   const handleOpenNewOrderForm = () => {
     setIsAddingNewOrder(true);
     setIsAddingNewSupplier(false);
     setReplicatedOrderData(null);
   };
-  
+
   const handleReplicateOrder = (order: Order) => {
     setReplicatedOrderData(order);
     setIsAddingNewOrder(true);
     setIsAddingNewSupplier(false);
   };
 
-  const handleFormClose = async (newSupplierId?: string) => {
+  const handleFormClose = (newSupplierId?: string) => {
     setIsAddingNewSupplier(false);
     setIsAddingNewOrder(false);
     setReplicatedOrderData(null);
-    
-    await refreshSuppliers();
-    
+    // Data will refetch automatically due to real-time listeners in useSuppliers
     if (newSupplierId) {
-        setActiveSupplierId(newSupplierId);
+      setActiveSupplierId(newSupplierId);
     }
   };
-
-  const handleSupplierDeleted = async () => {
-    setActiveSupplierId(null);
-    await refreshSuppliers();
-  }
   
+  const handleSupplierDeleted = () => {
+    const newActiveId = suppliers.length > 1 ? suppliers.find(s => s.id !== activeSupplierId)?.id || null : null;
+    setActiveSupplierId(newActiveId);
+  };
+
   const showDetails = isMobile && activeSupplier;
+
+  if (isLoadingSuppliers) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <span className="ml-4 text-lg">Cargando proveedores...</span>
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-8 h-full relative">
@@ -163,7 +158,7 @@ export function ManagementClient({ initialSuppliers: serverInitialSuppliers }: M
             isOpen={isEditingSupplier}
             onClose={() => {
               setIsEditingSupplier(false);
-              refreshSuppliers();
+              // No need to manually refetch
             }}
             supplier={activeSupplier}
         />

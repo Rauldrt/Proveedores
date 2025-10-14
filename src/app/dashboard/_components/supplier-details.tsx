@@ -16,7 +16,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
-import { deleteSupplier } from '@/lib/actions';
+import { deleteSupplier } from '@/lib/client-actions';
+import { useFirestore } from '@/firebase';
 
 interface SupplierDetailsProps {
   supplier: Supplier;
@@ -33,12 +34,12 @@ export function SupplierDetails({
   onReplicateOrder,
   onSupplierDeleted
 }: SupplierDetailsProps) {
-
+  const db = useFirestore();
   const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
   const { toast } = useToast();
 
   const handleDelete = async () => {
-    const result = await deleteSupplier(supplier.id);
+    const result = await deleteSupplier(db, supplier.id);
     if (result.success) {
       toast({
         title: "Éxito",
@@ -86,7 +87,7 @@ export function SupplierDetails({
         </h3>
         <div className="space-y-3">
             {supplier.orders.length > 0 ? (
-                [...supplier.orders].sort((a, b) => new Date(b.date as string).getTime() - new Date(a.date as string).getTime()).map(order => (
+                supplier.orders.map(order => (
                     <OrderHistoryItem
                         key={order.id}
                         order={order}
