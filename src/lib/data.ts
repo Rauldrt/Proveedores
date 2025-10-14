@@ -33,10 +33,20 @@ export async function getSuppliers(): Promise<Supplier[]> {
     const orders = ordersSnapshot.docs.map(orderDoc => {
       const data = orderDoc.data();
       const dateValue = data.date;
+      
+      let dateString: string;
+      if (dateValue instanceof Timestamp) {
+        dateString = dateValue.toDate().toLocaleDateString('es-ES');
+      } else if (dateValue instanceof Date) {
+        dateString = dateValue.toLocaleDateString('es-ES');
+      } else {
+        dateString = String(dateValue);
+      }
+
       return {
         id: orderDoc.id,
         ...data,
-        date: dateValue instanceof Timestamp ? dateValue.toDate().toLocaleDateString('es-ES') : String(dateValue),
+        date: dateString,
         items: data.items || [],
       };
     }) as Order[];
@@ -70,10 +80,7 @@ export async function addSupplier(
   let createdOrder: Order | null = null;
 
   if (newOrder) {
-    const ordersCollection = collection(
-      firestore,
-      `suppliers/${newSupplierRef.id}/orders`
-    );
+    const ordersCollection = collection(firestore, `suppliers/${newSupplierRef.id}/orders`);
     const orderRef = doc(ordersCollection);
     const orderDate = new Date();
     batch.set(orderRef, {
@@ -140,19 +147,15 @@ export async function deleteSupplierById(supplierId: string): Promise<void> {
   const firestore = getAdminFirestore();
   const supplierRef = doc(firestore, 'suppliers', supplierId);
   
-  // Also delete subcollections if necessary (e.g., orders)
+  // We need to recursively delete subcollections.
   const ordersCollection = collection(firestore, `suppliers/${supplierId}/orders`);
   const ordersSnapshot = await getDocs(ordersCollection);
   
   const batch = writeBatch(firestore);
 
-  // Delete items subcollection for each order
   for (const orderDoc of ordersSnapshot.docs) {
-    const itemsCollection = collection(firestore, `suppliers/${supplierId}/orders/${orderDoc.id}/items`);
-    const itemsSnapshot = await getDocs(itemsCollection);
-    itemsSnapshot.forEach(itemDoc => {
-      batch.delete(itemDoc.ref);
-    });
+    // There isn't an items subcollection in the current model, but if there were,
+    // you would delete it here.
     batch.delete(orderDoc.ref);
   }
 

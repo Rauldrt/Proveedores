@@ -8,14 +8,6 @@ import {
   updateSupplierDetails,
 } from './data';
 import type { Order, Supplier } from './types';
-import {
-  addDocumentNonBlocking,
-  deleteDocumentNonBlocking,
-  setDocumentNonBlocking,
-  updateDocumentNonBlocking,
-} from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
-import { getAdminFirestore } from '@/firebase/admin';
 
 export async function createSupplier(
   data: Omit<Supplier, 'id' | 'orders'> & { orders: Omit<Order, 'id'>[] }
@@ -29,10 +21,10 @@ export async function createSupplier(
       supplier: newSupplier,
     };
   } catch (error) {
-    console.error(error);
+    console.error('Error in createSupplier action:', error);
     return {
       success: false,
-      message: 'Error al registrar el proveedor.',
+      message: 'Error al registrar el proveedor. Verifique la consola del servidor para más detalles.',
     };
   }
 }
@@ -47,10 +39,10 @@ export async function createOrder(supplierId: string, orderData: Omit<Order, 'id
             order: newOrder,
         };
     } catch(error) {
-        console.error(error);
+        console.error('Error in createOrder action:', error);
         return {
             success: false,
-            message: 'Error al guardar el nuevo pedido.',
+            message: 'Error al guardar el nuevo pedido. Verifique la consola del servidor para más detalles.',
         };
     }
 }
@@ -61,17 +53,17 @@ export async function updateSupplier(
 ) {
   try {
     const updatedSupplier = await updateSupplierDetails(supplierId, data);
-    if (!updatedSupplier) throw new Error('Supplier not found');
+    if (!updatedSupplier) throw new Error('Supplier not found after update.');
     revalidatePath('/dashboard');
     return {
       success: true,
       message: `Detalles de ${updatedSupplier.name} actualizados.`,
     };
   } catch (error) {
-    console.error(error);
+    console.error('Error in updateSupplier action:', error);
     return {
       success: false,
-      message: 'Error al actualizar el proveedor.',
+      message: 'Error al actualizar el proveedor. Verifique la consola del servidor para más detalles.',
     };
   }
 }
@@ -85,10 +77,10 @@ export async function deleteSupplier(supplierId: string) {
       message: 'Proveedor eliminado.',
     };
   } catch (error) {
-    console.error(error);
+    console.error('Error in deleteSupplier action:', error);
     return {
       success: false,
-      message: 'Error al eliminar el proveedor.',
+      message: 'Error al eliminar el proveedor. Verifique la consola del servidor para más detalles.',
     };
   }
 }
