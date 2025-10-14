@@ -43,14 +43,14 @@ export function EditSupplierDialog({ isOpen, onClose, supplier }: EditSupplierDi
   });
 
   useEffect(() => {
-    if (supplier) {
+    if (supplier && isOpen) {
       form.reset({
         name: supplier.name,
-        contact: supplier.contact,
-        phone: supplier.phone,
+        contact: supplier.contact || '',
+        phone: supplier.phone || '',
       });
     }
-  }, [supplier, form]);
+  }, [supplier, isOpen, form]);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     const result = await updateSupplier(supplier.id, values);

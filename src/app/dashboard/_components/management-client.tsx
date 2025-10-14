@@ -10,25 +10,49 @@ import { PackageOpen, ArrowLeft } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { getSuppliers } from '@/lib/data';
 
 interface ManagementClientProps {
   initialSuppliers: Supplier[];
 }
 
-export function ManagementClient({ initialSuppliers }: ManagementClientProps) {
-  const [suppliers, setSuppliers] = useState<Supplier[]>(initialSuppliers);
+export function ManagementClient({ initialSuppliers: serverInitialSuppliers }: ManagementClientProps) {
+  const [suppliers, setSuppliers] = useState<Supplier[]>(serverInitialSuppliers);
   const [activeSupplierId, setActiveSupplierId] = useState<string | null>(
-    initialSuppliers[0]?.id || null
+    serverInitialSuppliers.length > 0 ? serverInitialSuppliers[0].id : null
   );
   
   const isMobile = useIsMobile();
 
   useEffect(() => {
-    setSuppliers(initialSuppliers);
-    if (!isMobile && !activeSupplierId && initialSuppliers.length > 0) {
-      setActiveSupplierId(initialSuppliers[0].id);
+    // This effect ensures that if the server-provided list changes (e.g., via revalidation),
+    // the client state is updated. It also handles the initial selection logic robustly.
+    setSuppliers(serverInitialSuppliers);
+
+    const currentActive = serverInitialSuppliers.find(s => s.id === activeSupplierId);
+
+    // If there is no active supplier OR the current active supplier is no longer in the list
+    if ((!currentActive || !activeSupplierId) && serverInitialSuppliers.length > 0 && !isMobile) {
+      // Default to selecting the first supplier in the list on desktop
+      setActiveSupplierId(serverInitialSuppliers[0].id);
+    } else if (serverInitialSuppliers.length === 0) {
+      // If the list becomes empty, clear the active supplier
+      setActiveSupplierId(null);
     }
-  }, [initialSuppliers, activeSupplierId, isMobile]);
+  }, [serverInitialSuppliers, isMobile]);
+
+
+  const refreshSuppliers = async () => {
+    const freshSuppliers = await getSuppliers();
+    setSuppliers(freshSuppliers);
+
+    const currentActiveExists = freshSuppliers.some(s => s.id === activeSupplierId);
+    if (!currentActiveExists && freshSuppliers.length > 0) {
+      setActiveSupplierId(freshSuppliers[0].id);
+    } else if (freshSuppliers.length === 0) {
+      setActiveSupplierId(null);
+    }
+  };
   
   const [isAddingNewSupplier, setIsAddingNewSupplier] = useState(false);
   const [isAddingNewOrder, setIsAddingNewOrder] = useState(false);
@@ -58,15 +82,22 @@ export function ManagementClient({ initialSuppliers }: ManagementClientProps) {
     setIsAddingNewSupplier(false);
   };
 
-  const handleFormClose = (newSupplierId?: string) => {
+  const handleFormClose = async (newSupplierId?: string) => {
     setIsAddingNewSupplier(false);
     setIsAddingNewOrder(false);
     setReplicatedOrderData(null);
-    // You might want to refresh data here
+    
+    await refreshSuppliers();
+    
     if (newSupplierId) {
         setActiveSupplierId(newSupplierId);
     }
   };
+
+  const handleSupplierDeleted = async () => {
+    setActiveSupplierId(null);
+    await refreshSuppliers();
+  }
   
   const showDetails = isMobile && activeSupplier;
 
@@ -101,7 +132,7 @@ export function ManagementClient({ initialSuppliers }: ManagementClientProps) {
               onAddNewOrder={handleOpenNewOrderForm}
               onEditSupplier={() => setIsEditingSupplier(true)}
               onReplicateOrder={handleReplicateOrder}
-              onSupplierDeleted={() => setActiveSupplierId(null)}
+              onSupplierDeleted={handleSupplierDeleted}
             />
           </>
         ) : (
@@ -130,7 +161,10 @@ export function ManagementClient({ initialSuppliers }: ManagementClientProps) {
       {activeSupplier && (
         <EditSupplierDialog
             isOpen={isEditingSupplier}
-            onClose={() => setIsEditingSupplier(false)}
+            onClose={() => {
+              setIsEditingSupplier(false);
+              refreshSuppliers();
+            }}
             supplier={activeSupplier}
         />
       )}

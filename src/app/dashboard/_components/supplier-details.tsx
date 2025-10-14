@@ -86,7 +86,7 @@ export function SupplierDetails({
         </h3>
         <div className="space-y-3">
             {supplier.orders.length > 0 ? (
-                supplier.orders.map(order => (
+                [...supplier.orders].sort((a, b) => new Date(b.date as string).getTime() - new Date(a.date as string).getTime()).map(order => (
                     <OrderHistoryItem
                         key={order.id}
                         order={order}
