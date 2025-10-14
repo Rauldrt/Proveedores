@@ -368,9 +368,9 @@ export function EntryFormSheet({
         <AlertDialog open={itemToDelete !== null} onOpenChange={(open) => !open && setItemToDelete(null)}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>¿Eliminar este artículo?</AlertDialogTitle>
+                    <AlertDialogTitle>¿Confirmas la eliminación?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Esta acción no se puede deshacer. El artículo se eliminará del pedido.
+                       Esta acción eliminará el artículo del pedido actual.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
