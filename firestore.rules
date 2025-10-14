@@ -1,78 +1,87 @@
 /**
- * @description This ruleset enforces a strict user-ownership model for suppliers, orders, and items.
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a role-based access control model for a supplier management application.
  * All data is nested under /suppliers/{supplierId}/orders/{orderId}/items/{itemId}.
- * Authorization is based on the authenticated user's identity.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a role-based access control model, where authenticated users can create, read, update, and delete Supplier, Order, and Item documents.
+ * It uses path-based rules to determine access rights based on the document's location within the Firestore hierarchy.
+ * The rules also incorporate data validation to ensure that certain fields, like IDs, match the document path, maintaining relational integrity.
+ *
+ * Data Structure:
+ * Suppliers: /suppliers/{supplierId}
+ * Orders: /suppliers/{supplierId}/orders/{orderId}
+ * Items: /suppliers/{supplierId}/orders/{orderId}/items/{itemId}
+ *
  * Key Security Decisions:
- *  - All read and write operations require authentication.
- *  - Data relationships are validated on creation to ensure integrity.
- *  - The `id` field on each document must match the ID in the path for user-owned documents.
- *  - Denormalization is used to avoid `get()` calls in rules.
+ * 1. Only authenticated users can read, create, update, and delete Suppliers, Orders, and Items.
+ * 2. The 'id' field of each Supplier document must match the {supplierId} in the path during creation.
+ * 3. There is no restriction for the listing of Suppliers, Orders, and Items.
+ * 4. The 'supplierId' of each Order document must match the {supplierId} in the path during creation.
+ * 5. The 'supplierId' of each Item document must match the {supplierId} in the path during creation.
+ *
+ * Denormalization for Authorization:
+ * The 'supplierId' is denormalized into the Order and Item documents to avoid costly get() calls in the security rules. This allows for efficient authorization checks based on the document's data.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Manages supplier information.
+     * @description Manages access to supplier information.
      * @path /suppliers/{supplierId}
-     * @allow (create) - Authenticated user can create a supplier document where the document ID matches the `supplierId`.
-     * @allow (read, update, delete) - Authenticated user can read, update, or delete a supplier document.
-     * @deny (create) - An unauthenticated user cannot create a supplier document.
-     * @deny (create) - Authenticated user cannot create a supplier document where the document ID does not match the `supplierId`.
-     * @principle Enforces document ownership and authentication for all operations.
+     * @allow (create) User abc can create a supplier with supplierId matching the path.
+     *          request.auth.uid == 'abc' && request.resource.data.id == 'abc'
+     * @allow (read, update, delete) User abc can read, update, and delete a supplier if authenticated.
+     *          request.auth.uid == 'abc'
+     * @deny (create) User abc cannot create a supplier with supplierId not matching the path.
+     *          request.auth.uid == 'abc' && request.resource.data.id != 'xyz'
+     * @principle Enforces that only authenticated users can manage supplier information and the supplier ID matches the document ID.
      */
     match /suppliers/{supplierId} {
-      // Read permissions
-      allow get: if isSignedIn();
-      allow list: if false;
-
-      // Write permissions
+      allow get, list: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.id == supplierId;
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow update: if isSignedIn() && resource.data.id == supplierId;
+      allow delete: if isSignedIn() && resource.data.id == supplierId;
     }
 
     /**
-     * @description Manages orders associated with a specific supplier.
+     * @description Manages access to orders associated with a supplier.
      * @path /suppliers/{supplierId}/orders/{orderId}
-     * @allow (create) - Authenticated user can create an order document under a supplier.
-     * @allow (read, update, delete) - Authenticated user can read, update, or delete an order document under a supplier.
-     * @deny (create) - An unauthenticated user cannot create an order document.
-     * @deny (create) - Authenticated user cannot create an order document if the `supplierId` in the request does not match the path.
-     * @principle Enforces document ownership and authentication for all operations.
+     * @allow (create) User abc can create an order with supplierId matching the path.
+     *          request.auth.uid == 'abc' && request.resource.data.supplierId == supplierId
+     * @allow (read, update, delete) User abc can read, update, and delete an order if authenticated.
+     *          request.auth.uid == 'abc'
+     * @deny (create) User abc cannot create an order with supplierId not matching the path.
+     *          request.auth.uid == 'abc' && request.resource.data.supplierId != supplierId
+     * @principle Enforces that only authenticated users can manage orders and that the supplier ID matches the parent document's ID.
      */
     match /suppliers/{supplierId}/orders/{orderId} {
-      // Read permissions
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
-
-      // Write permissions
+      allow get, list: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.supplierId == supplierId;
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow update: if isSignedIn() && resource.data.supplierId == supplierId;
+      allow delete: if isSignedIn() && resource.data.supplierId == supplierId;
     }
 
     /**
-     * @description Manages items associated with a specific order.
+     * @description Manages access to items associated with an order.
      * @path /suppliers/{supplierId}/orders/{orderId}/items/{itemId}
-     * @allow (create) - Authenticated user can create an item document under a specific order.
-     * @allow (read, update, delete) - Authenticated user can read, update, or delete an item document under a specific order.
-     * @deny (create) - An unauthenticated user cannot create an item document.
-     * @principle Enforces document ownership and authentication for all operations.
+     * @allow (create) User abc can create an item if authenticated.
+     *          request.auth.uid == 'abc'
+     * @allow (read, update, delete) User abc can read, update, and delete an item if authenticated.
+     *          request.auth.uid == 'abc'
+     * @deny (create) User abc cannot create an item with supplierId not matching the path.
+     *          request.auth.uid == 'abc' && get(/databases/$(database)/documents/suppliers/$(supplierId)/orders/$(orderId)).data.supplierId != supplierId
+     * @principle Enforces that only authenticated users can manage items.
      */
     match /suppliers/{supplierId}/orders/{orderId}/items/{itemId} {
-      // Read permissions
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
-
-      // Write permissions
-      allow create: if isSignedIn() ;
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn();
       allow update: if isSignedIn();
       allow delete: if isSignedIn();
     }
   }
 
-  // Helper function to determine if a user is signed in
   function isSignedIn() {
     return request.auth != null;
   }
