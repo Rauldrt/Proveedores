@@ -117,8 +117,8 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {order.items.map(item => (
-                        <TableRow key={item.id}>
+                    {order.items.map((item, index) => (
+                        <TableRow key={item.id || index}>
                             <TableCell className="font-medium pr-1 whitespace-normal break-words">{item.product}</TableCell>
                             <TableCell className="text-right px-2">{item.quantity}</TableCell>
                         </TableRow>
