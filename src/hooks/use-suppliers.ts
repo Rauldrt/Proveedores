@@ -7,6 +7,7 @@ import {
   Timestamp,
   where,
   orderBy,
+  FirestoreError,
 } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import type { Supplier, Order } from '@/lib/types';
@@ -20,6 +21,8 @@ export function useSuppliers() {
   const [isLoading, setIsLoading] = useState(true);
 
   const refetchSuppliers = useCallback(() => {
+    // CRITICAL: Do not proceed if the user is not yet available.
+    // This prevents queries from running without the required 'userId' filter.
     if (!user) {
       setSuppliers([]);
       setIsLoading(false);
@@ -28,7 +31,7 @@ export function useSuppliers() {
 
     setIsLoading(true);
     
-    // This query now filters by userId, which is required by the security rules.
+    // This query now correctly and safely filters by userId.
     const q = query(
       collection(db, 'suppliers'),
       where('userId', '==', user.uid)
@@ -55,7 +58,6 @@ export function useSuppliers() {
         }
 
         const suppliersWithOrders: Supplier[] = sortedSuppliers.map(s => ({...s, orders: []}));
-        setSuppliers(suppliersWithOrders);
         
         const orderListeners: (()=>void)[] = [];
 
@@ -74,8 +76,10 @@ export function useSuppliers() {
               
               if (dateValue instanceof Timestamp) {
                 dateString = dateValue.toDate().toLocaleDateString('es-ES');
-              } else {
+              } else if (typeof dateValue === 'string') {
                 dateString = new Date(dateValue).toLocaleDateString('es-ES');
+              } else {
+                 dateString = new Date().toLocaleDateString('es-ES');
               }
               
               orders.push({
@@ -84,18 +88,11 @@ export function useSuppliers() {
                 date: dateString,
               } as Order);
             });
-
-            setSuppliers(currentSuppliers => {
-                const newSuppliers = [...currentSuppliers];
-                const targetSupplierIndex = newSuppliers.findIndex(s => s.id === supplier.id);
-                if (targetSupplierIndex !== -1) {
-                    newSuppliers[targetSupplierIndex] = {
-                        ...newSuppliers[targetSupplierIndex],
-                        orders: orders,
-                    };
-                }
-                return newSuppliers;
-            });
+            
+            // This is a safer way to update the state in a loop.
+            setSuppliers(currentSuppliers => 
+                currentSuppliers.map(s => s.id === supplier.id ? {...s, orders: orders} : s)
+            );
             
           },
           (error) => {
@@ -108,9 +105,12 @@ export function useSuppliers() {
           });
           orderListeners.push(orderUnsubscribe);
         });
-
+        
+        // Set the initial suppliers list, orders will populate as they arrive.
+        setSuppliers(suppliersWithOrders);
         setIsLoading(false);
         
+        // Main listener cleanup function
         return () => {
           orderListeners.forEach(unsub => unsub());
         };
