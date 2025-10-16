@@ -21,28 +21,25 @@ export async function createSupplier(
 ) {
   try {
     const { orders, ...supplierData } = data;
-    const batch = writeBatch(db);
-
-    const newSupplierRef = doc(collection(db, 'suppliers'));
-    batch.set(newSupplierRef, {
+    
+    // Step 1: Create the supplier document first
+    const newSupplierRef = await addDoc(collection(db, 'suppliers'), {
       ...supplierData,
-      userId: userId, // Ensure userId is set on the supplier
+      userId: userId,
       createdAt: Timestamp.now(),
     });
 
+    // Step 2: If supplier is created successfully, create the first order
     const newOrder = orders[0];
     if (newOrder) {
-      const orderRef = doc(
-        collection(db, `suppliers/${newSupplierRef.id}/orders`)
-      );
-      batch.set(orderRef, {
+      const orderRef = collection(db, `suppliers/${newSupplierRef.id}/orders`);
+      await addDoc(orderRef, {
         ...newOrder,
         date: Timestamp.now(),
-        userId: userId, // Explicitly add userId to the order as well
+        userId: userId, 
       });
     }
 
-    await batch.commit();
     return {
       success: true,
       message: `Proveedor "${data.name}" registrado con éxito.`,
