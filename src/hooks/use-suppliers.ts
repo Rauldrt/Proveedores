@@ -28,6 +28,7 @@ export function useSuppliers() {
 
     setIsLoading(true);
     
+    // This query now filters by userId, which is required by the security rules.
     const q = query(
       collection(db, 'suppliers'),
       where('userId', '==', user.uid)
@@ -36,15 +37,15 @@ export function useSuppliers() {
     const unsubscribe = onSnapshot(
       q,
       querySnapshot => {
-        const suppliersData: Omit<Supplier, 'orders' | 'userId'>[] = [];
+        const suppliersData: Omit<Supplier, 'orders'>[] = [];
         querySnapshot.forEach(doc => {
           suppliersData.push({
             id: doc.id,
             ...doc.data(),
-          } as Omit<Supplier, 'orders' | 'userId'>);
+          } as Omit<Supplier, 'orders'>);
         });
 
-        // Client-side sorting
+        // Client-side sorting is more flexible and avoids complex index requirements.
         const sortedSuppliers = suppliersData.sort((a, b) => a.name.localeCompare(b.name));
 
         if (sortedSuppliers.length === 0) {
@@ -53,7 +54,7 @@ export function useSuppliers() {
           return;
         }
 
-        const suppliersWithOrders: Supplier[] = sortedSuppliers.map(s => ({...s, userId: user.uid, orders: []}));
+        const suppliersWithOrders: Supplier[] = sortedSuppliers.map(s => ({...s, orders: []}));
         setSuppliers(suppliersWithOrders);
         
         const orderListeners: (()=>void)[] = [];
