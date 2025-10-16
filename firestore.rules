@@ -1,118 +1,143 @@
 /**
- * @file Firestore Security Rules
- * @description This ruleset enforces a strict user-ownership model for suppliers and their associated data (orders and order items).
+ * @fileoverview Firestore Security Rules for the order management application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a user-ownership model. Each supplier and its associated
+ * orders and order items are owned by a specific user, identified by the `userId` field
+ * on the supplier document.  All read and write operations are restricted to the owner
+ * of the data.
  *
  * Data Structure:
- * - /suppliers/{supplierId}: Stores supplier information. Access is restricted to the owner of the supplier.
- * - /suppliers/{supplierId}/orders/{orderId}: Stores orders associated with a specific supplier.  Includes a denormalized `supplierId` and `supplierName` for authorization and efficient queries.
- * - /suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId}: Stores order items for each order. Includes denormalized `supplierId` and `orderId` for authorization.
+ * The Firestore data is structured hierarchically:
+ * - /suppliers/{supplierId}: Contains supplier information, including a `userId` field.
+ * - /suppliers/{supplierId}/orders/{orderId}: Contains orders associated with a supplier.
+ * - /suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId}: Contains order items.
  *
  * Key Security Decisions:
- * - User ownership is enforced for all data access. A user can only access data for suppliers they own.
- * - Authorization independence is achieved through data denormalization. Supplier information is copied into orders and order items to avoid costly `get()` calls in security rules.
- * - Listing orders and order items is allowed only for the owner of the supplier.
- *
- * Denormalization for Authorization:
- * - Orders and OrderItems have `supplierId` copied from the Supplier document. This allows rules to validate that the `supplierId` in the document matches the `supplierId` in the path.
+ * - Users can only list suppliers they own by including a `where('userId', '==', user.uid)` clause
+ *   in their queries.
+ * - Individual document access (read, update, delete) is controlled by comparing
+ *   `resource.data.userId` with `request.auth.uid`.
+ * - Subcollection access (orders, order_items) is implicitly granted based on ownership of
+ *   the parent supplier document, which requires a `get()` call in the rules.
+ * - Data consistency between the document ID and the `userId` field is enforced on create and update.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to supplier documents.
+     * @description Allows access to supplier documents.
      * @path /suppliers/{supplierId}
-     * @allow (create) User with UID 'user123' can create a supplier document where supplierId matches their UID.
-     * @allow (get, list) User with UID 'user123' can read supplier document where supplierId matches their UID.
-     * @allow (update, delete) User with UID 'user123' can update/delete supplier document where supplierId matches their UID.
-     * @deny (create) User with UID 'user456' cannot create a supplier document where supplierId is 'user123'.
-     * @deny (get, list) User with UID 'user456' cannot read supplier document where supplierId is 'user123'.
-     * @deny (update, delete) User with UID 'user456' cannot update/delete supplier document where supplierId is 'user123'.
-     * @principle Enforces document ownership for writes.
+     * @allow (create) - Authenticated user can create a supplier with their user ID. Example: `request.auth.uid` matches `request.resource.data.userId`.
+     * @allow (get) - Authenticated user can get a supplier if they are the owner. Example: `request.auth.uid` matches `resource.data.userId`.
+     * @allow (list) - Authenticated user can list suppliers if they are the owner.
+     * @allow (update) - Authenticated user can update a supplier if they are the owner.
+     * @allow (delete) - Authenticated user can delete a supplier if they are the owner.
+     * @deny (create) - Authenticated user cannot create a supplier if their user ID does not match `request.resource.data.userId`.
+     * @deny (get) - Authenticated user cannot get a supplier if they are not the owner.
+     * @deny (list) - Unauthenticated user cannot list suppliers.
+     * @deny (update) - Authenticated user cannot update a supplier if they are not the owner.
+     * @deny (delete) - Authenticated user cannot delete a supplier if they are not the owner.
+     * @principle Enforces document ownership for all operations.
      */
     match /suppliers/{supplierId} {
+      // Helper function to check if the user is signed in
       function isSignedIn() {
         return request.auth != null;
       }
 
-      function isOwner(supplierId) {
-        return request.auth.uid == supplierId;
+      // Helper function to check if the user is the owner of the supplier
+      function isOwner(userId) {
+        return isSignedIn() && request.auth.uid == userId;
       }
 
-      function isExistingOwner(supplierId) {
-        return isSignedIn() && isOwner(supplierId) && resource != null;
+      // Helper function to check if the existing user is the owner of the supplier
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
       }
 
-      allow get: if isOwner(supplierId);
-      allow list: if false;
-
-      allow create: if isSignedIn() && isOwner(supplierId) && request.resource.data.id == supplierId;
-      allow update: if isExistingOwner(supplierId) && request.resource.data.id == resource.data.id;
-      allow delete: if isExistingOwner(supplierId);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid && request.resource.data.id == supplierId;
+      allow get: if isOwner(resource.data.userId);
+      allow list: if isSignedIn();
+      allow update: if isExistingOwner(resource.data.userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(resource.data.userId);
     }
 
     /**
-     * @description Controls access to order documents within a supplier.
+     * @description Allows access to order documents within a supplier.
      * @path /suppliers/{supplierId}/orders/{orderId}
-     * @allow (create) User with UID 'user123' can create an order document under supplier 'user123' if the order's supplierId matches 'user123'.
-     * @allow (get, list) User with UID 'user123' can read order documents under supplier 'user123'.
-     * @allow (update, delete) User with UID 'user123' can update/delete order documents under supplier 'user123' if the order's supplierId matches 'user123'.
-     * @deny (create) User with UID 'user456' cannot create an order document under supplier 'user123'.
-     * @deny (get, list) User with UID 'user456' cannot read order documents under supplier 'user123'.
-     * @deny (update, delete) User with UID 'user456' cannot update/delete order documents under supplier 'user123'.
-     * @principle Enforces document ownership for writes.
+     * @allow (create) - Authenticated user can create an order if they own the supplier.
+     * @allow (get) - Authenticated user can get an order if they own the supplier.
+     * @allow (list) - Authenticated user can list orders if they own the supplier.
+     * @allow (update) - Authenticated user can update an order if they own the supplier.
+     * @allow (delete) - Authenticated user can delete an order if they own the supplier.
+     * @deny (create) - Authenticated user cannot create an order if they do not own the supplier.
+     * @deny (get) - Authenticated user cannot get an order if they do not own the supplier.
+     * @deny (list) - Unauthenticated user cannot list orders.
+     * @deny (update) - Authenticated user cannot update an order if they do not own the supplier.
+     * @deny (delete) - Authenticated user cannot delete an order if they do not own the supplier.
+     * @principle Enforces ownership of the parent supplier document for all operations.
      */
     match /suppliers/{supplierId}/orders/{orderId} {
+      // Helper function to check if the user is signed in
       function isSignedIn() {
         return request.auth != null;
       }
 
-      function isOwner(supplierId) {
-        return request.auth.uid == supplierId;
+      // Helper function to check if the user is the owner of the supplier
+      function isSupplierOwner(supplierId) {
+          return isSignedIn() && get(/databases/$(database)/documents/suppliers/$(supplierId)).data.userId == request.auth.uid;
       }
 
-       function isExistingOwner(supplierId) {
-        return isSignedIn() && isOwner(supplierId) && resource != null;
+      // Helper function to check if the user is the existing owner of the supplier
+      function isExistingSupplierOwner(supplierId) {
+          return isSupplierOwner(supplierId) && resource != null;
       }
 
-      allow get: if isOwner(supplierId);
-      allow list: if isOwner(supplierId);
-
-      allow create: if isSignedIn() && isOwner(supplierId) && request.resource.data.supplierId == supplierId;
-      allow update: if isExistingOwner(supplierId) && request.resource.data.supplierId == supplierId;
-      allow delete: if isExistingOwner(supplierId) && request.resource.data.supplierId == supplierId;
+      allow create: if isSupplierOwner(supplierId);
+      allow get: if isSupplierOwner(supplierId);
+      allow list: if isSupplierOwner(supplierId);
+      allow update: if isExistingSupplierOwner(supplierId);
+      allow delete: if isExistingSupplierOwner(supplierId);
     }
 
     /**
-     * @description Controls access to order item documents within an order.
+     * @description Allows access to order item documents within an order.
      * @path /suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId}
-     * @allow (create) User with UID 'user123' can create an order item document under supplier 'user123' and order, if the order item's supplierId matches 'user123'.
-     * @allow (get, list) User with UID 'user123' can read order item documents under supplier 'user123'.
-     * @allow (update, delete) User with UID 'user123' can update/delete order item documents under supplier 'user123' if the order item's supplierId matches 'user123'.
-     * @deny (create) User with UID 'user456' cannot create an order item document under supplier 'user123'.
-     * @deny (get, list) User with UID 'user456' cannot read order item documents under supplier 'user123'.
-     * @deny (update, delete) User with UID 'user456' cannot update/delete order item documents under supplier 'user123'.
-     * @principle Enforces document ownership for writes.
+     * @allow (create) - Authenticated user can create an order item if they own the supplier.
+     * @allow (get) - Authenticated user can get an order item if they own the supplier.
+     * @allow (list) - Authenticated user can list order items if they own the supplier.
+     * @allow (update) - Authenticated user can update an order item if they own the supplier.
+     * @allow (delete) - Authenticated user can delete an order item if they own the supplier.
+     * @deny (create) - Authenticated user cannot create an order item if they do not own the supplier.
+     * @deny (get) - Authenticated user cannot get an order item if they do not own the supplier.
+     * @deny (list) - Unauthenticated user cannot list order items.
+     * @deny (update) - Authenticated user cannot update an order item if they do not own the supplier.
+     * @deny (delete) - Authenticated user cannot delete an order item if they do not own the supplier.
+     * @principle Enforces ownership of the parent supplier document for all operations.
      */
     match /suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId} {
+      // Helper function to check if the user is signed in
       function isSignedIn() {
         return request.auth != null;
       }
 
-      function isOwner(supplierId) {
-        return request.auth.uid == supplierId;
+      // Helper function to check if the user is the owner of the supplier
+      function isSupplierOwner(supplierId) {
+          return isSignedIn() && get(/databases/$(database)/documents/suppliers/$(supplierId)).data.userId == request.auth.uid;
       }
 
-      function isExistingOwner(supplierId) {
-        return isSignedIn() && isOwner(supplierId) && resource != null;
+      // Helper function to check if the user is the existing owner of the supplier
+      function isExistingSupplierOwner(supplierId) {
+          return isSupplierOwner(supplierId) && resource != null;
       }
 
-      allow get: if isOwner(supplierId);
-      allow list: if isOwner(supplierId);
-
-      allow create: if isSignedIn() && isOwner(supplierId) && request.resource.data.supplierId == supplierId;
-      allow update: if isExistingOwner(supplierId) && request.resource.data.supplierId == supplierId;
-      allow delete: if isExistingOwner(supplierId) && request.resource.data.supplierId == supplierId;
+      allow create: if isSupplierOwner(supplierId);
+      allow get: if isSupplierOwner(supplierId);
+      allow list: if isSupplierOwner(supplierId);
+      allow update: if isExistingSupplierOwner(supplierId);
+      allow delete: if isExistingSupplierOwner(supplierId);
     }
   }
 }

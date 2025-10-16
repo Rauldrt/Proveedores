@@ -24,6 +24,8 @@ export function useSuppliers() {
     // CRITICAL: Do not proceed if the user is not yet available.
     // This prevents queries from running without the required 'userId' filter.
     if (!user) {
+      // If there's no user, there are no suppliers to fetch.
+      // Set loading to false and clear any existing data.
       setSuppliers([]);
       setIsLoading(false);
       return;
@@ -89,9 +91,8 @@ export function useSuppliers() {
               } as Order);
             });
             
-            // This is a safer way to update the state in a loop.
             setSuppliers(currentSuppliers => 
-                currentSuppliers.map(s => s.id === supplier.id ? {...s, orders: orders} : s)
+              currentSuppliers.map(s => s.id === supplier.id ? {...s, orders: orders} : s)
             );
             
           },
@@ -106,11 +107,9 @@ export function useSuppliers() {
           orderListeners.push(orderUnsubscribe);
         });
         
-        // Set the initial suppliers list, orders will populate as they arrive.
         setSuppliers(suppliersWithOrders);
         setIsLoading(false);
         
-        // Main listener cleanup function
         return () => {
           orderListeners.forEach(unsub => unsub());
         };
@@ -132,6 +131,9 @@ export function useSuppliers() {
   }, [db, user]);
 
   useEffect(() => {
+    // This effect runs when the component mounts and whenever refetchSuppliers changes (which it won't, thanks to useCallback).
+    // The key is that refetchSuppliers itself depends on `user`, so when `user` changes,
+    // this effect will re-run and call the new version of refetchSuppliers.
     const unsubscribe = refetchSuppliers();
     return () => {
       if (typeof unsubscribe === 'function') {
