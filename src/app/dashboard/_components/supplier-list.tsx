@@ -44,7 +44,7 @@ export function SupplierList({
                     'w-full text-left p-3 rounded-lg transition-all duration-200 flex justify-between items-center',
                     activeSupplierId === supplier.id
                       ? 'bg-primary text-primary-foreground font-bold shadow-md scale-105'
-                      : 'bg-card hover:bg-secondary/70'
+                      : 'bg-secondary/50 hover:bg-secondary'
                   )}
                 >
                   <span className="truncate">{supplier.name}</span>
