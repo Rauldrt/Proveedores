@@ -30,7 +30,7 @@ export function SupplierList({
         </span>
       </CardHeader>
       <CardContent className="p-4 flex flex-col h-[calc(100%-4.5rem)]">
-        <Button onClick={onAddNewSupplier} className="w-full mb-4" variant="outline">
+        <Button onClick={onAddNewSupplier} className="w-full mb-4" variant="default">
           <PlusCircle className="mr-2 h-4 w-4" />
           Registrar Proveedor
         </Button>
