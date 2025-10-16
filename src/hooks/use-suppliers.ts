@@ -3,7 +3,6 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   collection,
   query,
-  orderBy,
   onSnapshot,
   Timestamp,
   where,
