@@ -10,6 +10,8 @@ import {
 } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import type { Supplier, Order } from '@/lib/types';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
 
 export function useSuppliers() {
   const db = useFirestore();
@@ -93,11 +95,22 @@ export function useSuppliers() {
                 setIsLoading(false);
               }
             }
+          },
+          (error) => {
+             const contextualError = new FirestorePermissionError({
+                operation: 'list',
+                path: `suppliers/${supplier.id}/orders`,
+             });
+             errorEmitter.emit('permission-error', contextualError);
           });
         });
       },
       error => {
-        console.error('Error fetching suppliers:', error);
+        const contextualError = new FirestorePermissionError({
+            path: 'suppliers',
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', contextualError);
         setIsLoading(false);
       }
     );
