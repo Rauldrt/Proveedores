@@ -38,47 +38,38 @@
           "type": "string",
           "description": "Unique identifier for the Order entity."
         },
+        "date": {
+          "type": "string",
+          "description": "Date the order was placed, in 'es-ES' locale format."
+        },
         "supplierId": {
           "type": "string",
           "description": "Reference to Supplier. (Relationship: Supplier 1:N Order)"
-        },
-        "date": {
-          "type": "string",
-          "description": "Date the order was placed.",
-          "format": "date-time"
-        },
-        "itemIds": {
-          "type": "array",
-          "description": "References to Items. (Relationship: Order 1:N Item)",
-          "items": {
-            "type": "string"
-          }
         }
       },
       "required": [
         "id",
-        "supplierId",
         "date",
-        "itemIds"
+        "supplierId"
       ]
     },
-    "Item": {
+    "OrderItem": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Item",
+      "title": "OrderItem",
       "type": "object",
       "description": "Represents an item within an order.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the Item entity."
+          "description": "Unique identifier for the OrderItem entity."
         },
         "orderId": {
           "type": "string",
-          "description": "Reference to Order. (Relationship: Order 1:N Item)"
+          "description": "Reference to Order. (Relationship: Order 1:N OrderItem)"
         },
         "product": {
           "type": "string",
-          "description": "Name or description of the product."
+          "description": "Name of the product."
         },
         "quantity": {
           "type": "number",
@@ -86,7 +77,7 @@
         },
         "price": {
           "type": "number",
-          "description": "Price of the product."
+          "description": "Unit price of the product."
         }
       },
       "required": [
@@ -107,13 +98,13 @@
   "firestore": {
     "structure": [
       {
-        "path": "suppliers/{supplierId}",
+        "path": "/suppliers/{supplierId}",
         "definition": {
           "entityName": "Supplier",
           "schema": {
             "$ref": "#/backend/entities/Supplier"
           },
-          "description": "Almacena la información de cada proveedor. Incluye el 'id' del proveedor en el documento para la independencia de autorización.",
+          "description": "Almacena la información del proveedor. La propiedad de suppliers/{supplierId} está implícitamente restringida al usuario que lo creó (request.auth.uid).",
           "params": [
             {
               "name": "supplierId",
@@ -123,17 +114,17 @@
         }
       },
       {
-        "path": "suppliers/{supplierId}/orders/{orderId}",
+        "path": "/suppliers/{supplierId}/orders/{orderId}",
         "definition": {
           "entityName": "Order",
           "schema": {
             "$ref": "#/backend/entities/Order"
           },
-          "description": "Almacena los pedidos asociados a un proveedor específico. Incluye denormalizado 'supplierId' para la independencia de autorización.",
+          "description": "Almacena los pedidos asociados a un proveedor específico. Incluye el `supplierId` denormalizado y `supplierName` para la independencia de la autorización y QAPs.",
           "params": [
             {
               "name": "supplierId",
-              "description": "El ID del proveedor al que pertenece el pedido."
+              "description": "El ID único del proveedor."
             },
             {
               "name": "orderId",
@@ -143,30 +134,30 @@
         }
       },
       {
-        "path": "suppliers/{supplierId}/orders/{orderId}/items/{itemId}",
+        "path": "/suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId}",
         "definition": {
-          "entityName": "Item",
+          "entityName": "OrderItem",
           "schema": {
-            "$ref": "#/backend/entities/Item"
+            "$ref": "#/backend/entities/OrderItem"
           },
-          "description": "Almacena cada item asociado a un pedido específico. Incluye denormalizado 'supplierId' para la independencia de autorización.",
+          "description": "Almacena los items asociados a una orden específica. Incluye `supplierId` y `orderId` denormalizados para la independencia de la autorización y QAPs.",
           "params": [
             {
               "name": "supplierId",
-              "description": "El ID del proveedor al que pertenece el item."
+              "description": "El ID único del proveedor."
             },
             {
               "name": "orderId",
-              "description": "El ID del pedido al que pertenece el item."
+              "description": "El ID único de la orden."
             },
             {
-              "name": "itemId",
-              "description": "El ID único del item."
+              "name": "orderItemId",
+              "description": "El ID único del item de la orden."
             }
           ]
         }
       }
     ],
-    "reasoning": "Para la aplicación de gestión de pedidos, recomiendo la siguiente estructura en Firestore, priorizando la independencia de autorización y la escalabilidad:\n\n1.  **Proveedores (`suppliers`)**: Una colección raíz para almacenar la información de los proveedores. Cada documento en esta colección representa un proveedor.\n2.  **Pedidos (`suppliers/{supplierId}/orders`)**: Una subcolección dentro de cada documento de proveedor para almacenar los pedidos asociados a ese proveedor.  Esta estructura facilita la consulta de todos los pedidos de un proveedor específico y mantiene los datos relacionados agrupados.\n3.  **Items (`suppliers/{supplierId}/orders/{orderId}/items`)**:  Una subcolección dentro de cada documento de pedido.  Cada documento representa un item individual del pedido.\n\n**Justificación y Estrategias Aplicadas**:\n\n*   **Independencia de Autorización (Estrategia A - Denormalización)**: Para garantizar la independencia de autorización y evitar las llamadas `get()` en las reglas de seguridad, se denormalizarán ciertos datos.  Por ejemplo, si se necesita controlar el acceso a los pedidos según la información del proveedor, se incluirá el `supplierId` en cada documento de pedido, a pesar de que ya esté implícito en la estructura de la ruta. Esto permite verificar la propiedad sin tener que buscar el documento del proveedor.\n\n*   **Segregación Estructural (Estrategia B - Homogeneidad de la postura de seguridad)**: La separación de los datos de proveedores y pedidos en colecciones diferentes permite aplicar reglas de seguridad distintas y más específicas a cada tipo de dato.  Por ejemplo, se puede permitir que solo los usuarios autenticados creen nuevos pedidos, mientras que la información de los proveedores puede tener restricciones de acceso más estrictas.\n\n*   **Modelado de Acceso (Estrategia C - Estandarización y Consistencia)**:\n    *   Para los datos privados o específicos del usuario, se utiliza un patrón de propiedad basado en la ruta. En este caso, los pedidos pertenecen a un proveedor específico, lo que se refleja en la estructura de la ruta (`suppliers/{supplierId}/orders`).\n\n*   **Soporte para QAPs (Rules are not Filters)**:\n    *   La estructura facilita la aplicación de reglas de seguridad que no actúan como filtros. Por ejemplo, al listar los pedidos de un proveedor, la regla de seguridad puede verificar que el usuario tiene permiso para acceder al proveedor, y luego permitir el acceso a todos los pedidos de ese proveedor sin necesidad de filtrar individualmente cada pedido.\n\n**Ejemplo de Reglas de Seguridad (Firestore Security Rules)**:\n\n```\nrules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    // Reglas para la colección de proveedores\n    match /suppliers/{supplierId} {\n      allow read, update, delete: if request.auth != null;\n      allow create: if request.auth != null && request.resource.data.id == supplierId;\n\n      // Reglas para la subcolección de pedidos de un proveedor\n      match /orders/{orderId} {\n        allow read, update, delete: if request.auth != null;\n        allow create: if request.auth != null && get(/databases/$(database)/documents/suppliers/$(supplierId)).data.id == request.resource.data.supplierId;\n\n           // Reglas para la subcolección de items de un pedido\n           match /items/{itemId} {\n             allow read, update, delete: if request.auth != null;\n             allow create: if request.auth != null && get(/databases/$(database)/documents/suppliers/$(supplierId)/orders$(orderId)).data.supplierId == supplierId;\n           }\n      }\n    }\n  }\n}\n```\n\nEste diseño proporciona una base sólida para construir una aplicación de gestión de pedidos escalable y segura en Firestore. La denormalización estratégica, la segregación estructural y el modelado de acceso consistente simplifican la creación de reglas de seguridad robustas y fáciles de mantener."
+    "reasoning": "Dado que tenemos una aplicación de gestión de pedidos con entidades como Proveedores, Órdenes y Artículos de Pedido, la estructura de Firestore recomendada se centra en la propiedad jerárquica y la independencia de autorización a través de la desnormalización. Esto optimizará la seguridad y escalabilidad.\n\n*   **Authorization Independence:** Desnormalizamos los datos de autorización para evitar las llamadas `get()` en las reglas de seguridad. Por ejemplo, la información del proveedor se copia en cada pedido.\n*   **Structural Segregation:** Se mantiene la homogeneidad de la seguridad separando los datos según las necesidades de acceso.\n*   **Access Modeling:** Se utilizan patrones consistentes para el modelado del acceso, priorizando la propiedad basada en la ruta para los datos privados.\n\n**Estructura:**\n\n1.  `/suppliers/{supplierId}`: Almacena la información básica del proveedor.\n2.  `/suppliers/{supplierId}/orders/{orderId}`: Almacena los pedidos asociados a cada proveedor. Incluye una copia del `supplierId` para la independencia de la autorización. Contiene el `supplierName` denormalizado del documento `/suppliers/{supplierId}` para permitir operaciones de listado seguras.\n3. `/suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId}`: Almacena los items de cada orden. Incluye una copia del `supplierId` y `orderId` para la independencia de la autorización. Contiene el `supplierName` denormalizado del documento `/suppliers/{supplierId}` para permitir operaciones de listado seguras.\n\n**Justificación detallada:**\n\n*   **Authorization Independence:** Cada documento `order` dentro de la subcolección `/suppliers/{supplierId}/orders/{orderId}` contiene una copia del `supplierId` del documento `/suppliers/{supplierId}`.  Esto permite que las reglas de seguridad validen que el `supplierId` en el documento `order` coincida con el `supplierId` en la ruta, sin necesidad de una llamada `get()`. Este patrón se repite con los `order_items` que contienen el `supplierId` y el `orderId`. Esto permite una validación atómica y elimina las dependencias jerárquicas.\n*   **QAPs (Rules are not Filters):** La estructura jerárquica asegura operaciones de listado seguras (QAPs). Por ejemplo, listar todos los `orders` para un `supplier` específico es seguro porque la regla de seguridad puede simplemente verificar que `request.auth.uid` tiene acceso al documento `/suppliers/{supplierId}` y, por lo tanto, puede listar los documentos `order` dentro de esa ruta.\n*   **DBAC (No Custom Claims):** Este diseño no depende de los custom claims. El acceso está determinado únicamente por `request.auth.uid` y los datos almacenados en los documentos.\n\nEste diseño garantiza la seguridad, la escalabilidad y la capacidad de depuración, al tiempo que se adhiere a los principios fundamentales de la arquitectura de Firebase."
   }
 }
