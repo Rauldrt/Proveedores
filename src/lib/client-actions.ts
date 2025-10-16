@@ -9,36 +9,52 @@ import {
   writeBatch,
   getDocs,
   Timestamp,
+  Firestore,
 } from 'firebase/firestore';
 import type { Order, Supplier } from './types';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 // IMPORTANT: These functions must be called from within components that have access to the Firebase context.
 
-export async function createSupplier(
-  db: any, // Firestore instance
+export function createSupplier(
+  db: Firestore, // Firestore instance
   userId: string,
   data: Omit<Supplier, 'id' | 'orders' | 'userId'>
-) {
-  try {
-    const newSupplierRef = await addDoc(collection(db, 'suppliers'), {
-      ...data,
-      userId: userId,
-      createdAt: Timestamp.now(),
-    });
+): Promise<{ success: boolean; message: string; supplierId?: string }> {
+  const supplierData = {
+    ...data,
+    userId: userId,
+    createdAt: Timestamp.now(),
+  };
 
-    return {
-      success: true,
-      message: `Proveedor "${data.name}" registrado con éxito.`,
-      supplierId: newSupplierRef.id,
-    };
-  } catch (error) {
-    console.error('Error in createSupplier action:', error);
-    return {
-      success: false,
-      message: 'Error al registrar el proveedor.',
-    };
-  }
+  const suppliersCollection = collection(db, 'suppliers');
+  
+  return addDoc(suppliersCollection, supplierData)
+    .then(docRef => {
+      return {
+        success: true,
+        message: `Proveedor "${data.name}" registrado con éxito.`,
+        supplierId: docRef.id,
+      };
+    })
+    .catch(error => {
+      // Emit the contextual error
+      const permissionError = new FirestorePermissionError({
+        path: suppliersCollection.path,
+        operation: 'create',
+        requestResourceData: supplierData,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+
+      // Return a failure state for the UI, though the detailed error is now in the dev console
+      return {
+        success: false,
+        message: 'Error al registrar el proveedor. Revisa la consola para más detalles.',
+      };
+    });
 }
+
 
 export async function createOrder(
   db: any, // Firestore instance
@@ -57,6 +73,12 @@ export async function createOrder(
     };
   } catch (error) {
     console.error('Error in createOrder action:', error);
+    const permissionError = new FirestorePermissionError({
+        path: `suppliers/${supplierId}/orders`,
+        operation: 'create',
+        requestResourceData: orderData,
+      });
+    errorEmitter.emit('permission-error', permissionError);
     return {
       success: false,
       message: 'Error al guardar el nuevo pedido.',
@@ -69,8 +91,8 @@ export async function updateSupplier(
   supplierId: string,
   data: Partial<Pick<Supplier, 'name' | 'contact' | 'phone'>>
 ) {
+  const supplierRef = doc(db, 'suppliers', supplierId);
   try {
-    const supplierRef = doc(db, 'suppliers', supplierId);
     await updateDoc(supplierRef, {
       ...data,
       updatedAt: Timestamp.now(),
@@ -81,6 +103,12 @@ export async function updateSupplier(
     };
   } catch (error) {
     console.error('Error in updateSupplier action:', error);
+     const permissionError = new FirestorePermissionError({
+        path: supplierRef.path,
+        operation: 'update',
+        requestResourceData: data,
+      });
+    errorEmitter.emit('permission-error', permissionError);
     return {
       success: false,
       message: 'Error al actualizar el proveedor.',
@@ -92,8 +120,8 @@ export async function deleteSupplier(
   db: any, // Firestore instance
   supplierId: string
 ) {
+  const supplierRef = doc(db, 'suppliers', supplierId);
   try {
-    const supplierRef = doc(db, 'suppliers', supplierId);
     const ordersCollection = collection(supplierRef, 'orders');
     const ordersSnapshot = await getDocs(ordersCollection);
 
@@ -113,6 +141,11 @@ export async function deleteSupplier(
     };
   } catch (error) {
     console.error('Error in deleteSupplier action:', error);
+    const permissionError = new FirestorePermissionError({
+        path: supplierRef.path,
+        operation: 'delete',
+      });
+    errorEmitter.emit('permission-error', permissionError);
     return {
       success: false,
       message: 'Error al eliminar el proveedor.',
