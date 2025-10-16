@@ -2,19 +2,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /**
-     * @description Controls access to supplier documents.
-     * @path /suppliers/{supplierId}
-     * @allow (create) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can create a supplier document where supplierId == request.auth.uid.
-     * @allow (get) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can get the supplier document at /suppliers/eLf8BzeYGiVMKpO5okY3K4TmHtg2.
-     * @allow (update) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can update the supplier document at /suppliers/eLf8BzeYGiVMKpO5okY3K4TmHtg2.
-     * @allow (delete) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can delete the supplier document at /suppliers/eLf8BzeYGiVMKpO5okY3K4TmHtg2.
-     * @deny (create) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' cannot create a supplier document where supplierId != request.auth.uid.
-     * @deny (get) User with UID 'otherUser' cannot get the supplier document at /suppliers/eLf8BzeYGiVMKpO5okY3K4TmHtg2.
-     * @deny (update) User with UID 'otherUser' cannot update the supplier document at /suppliers/eLf8BzeYGiVMKpO5okY3K4TmHtg2.
-     * @deny (delete) User with UID 'otherUser' cannot delete the supplier document at /suppliers/eLf8BzeYGiVMKpO5okY3K4TmHtg2.
-     * @principle Enforces document ownership for writes. Allows owner to read their own supplier document.
-     */
     match /suppliers/{supplierId} {
       function isSignedIn() {
         return request.auth != null;
@@ -29,27 +16,12 @@ service cloud.firestore {
       }
 
       allow get: if isSignedIn() && isOwner(supplierId);
-      allow list: if isSignedIn() && request.auth.uid == supplierId;
-
+      allow list: if false;
       allow create: if isSignedIn() && isOwner(supplierId);
       allow update: if isSignedIn() && isExistingOwner(supplierId);
       allow delete: if isSignedIn() && isExistingOwner(supplierId);
     }
 
-    /**
-     * @description Controls access to order documents nested under a supplier.
-     * @path /suppliers/{supplierId}/orders/{orderId}
-     * @allow (create) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can create an order document under their supplier document, with matching supplierId.
-     * @allow (get) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can get an order document under their supplier document.
-     * @allow (update) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can update an order document under their supplier document.
-     * @allow (delete) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can delete an order document under their supplier document.
-     * @deny (create) User with UID 'otherUser' cannot create an order document under supplier 'eLf8BzeYGiVMKpO5okY3K4TmHtg2'.
-     * @deny (create) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' cannot create an order document with supplierId != 'eLf8BzeYGiVMKpO5okY3K4TmHtg2'.
-     * @deny (get) User with UID 'otherUser' cannot get an order document under supplier 'eLf8BzeYGiVMKpO5okY3K4TmHtg2'.
-     * @deny (update) User with UID 'otherUser' cannot update an order document under supplier 'eLf8BzeYGiVMKpO5okY3K4TmHtg2'.
-     * @deny (delete) User with UID 'otherUser' cannot delete an order document under supplier 'eLf8BzeYGiVMKpO5okY3K4TmHtg2'.
-     * @principle Enforces document ownership for writes and reads on orders. Validates supplierId on create.
-     */
     match /suppliers/{supplierId}/orders/{orderId} {
       function isSignedIn() {
         return request.auth != null;
@@ -65,25 +37,11 @@ service cloud.firestore {
 
       allow get: if isSignedIn() && isOwner(supplierId);
       allow list: if isSignedIn() && isOwner(supplierId);
-      allow create: if isSignedIn() && isOwner(supplierId) && request.resource.data.supplierId == supplierId;
+      allow create: if isSignedIn() && isOwner(supplierId);
       allow update: if isSignedIn() && isExistingOwner(supplierId);
       allow delete: if isSignedIn() && isExistingOwner(supplierId);
     }
 
-    /**
-     * @description Controls access to order item documents nested under an order within a supplier.
-     * @path /suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId}
-     * @allow (create) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can create an order item under their supplier and order, with matching supplierId and orderId.
-     * @allow (get) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can get an order item document under their supplier and order.
-     * @allow (update) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can update an order item document under their supplier and order.
-     * @allow (delete) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' can delete an order item document under their supplier and order.
-     * @deny (create) User with UID 'otherUser' cannot create an order item under supplier 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' and order 'someOrder'.
-     * @deny (create) User with UID 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' cannot create an order item with incorrect supplierId or orderId.
-     * @deny (get) User with UID 'otherUser' cannot get an order item document under supplier 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' and order 'someOrder'.
-     * @deny (update) User with UID 'otherUser' cannot update an order item document under supplier 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' and order 'someOrder'.
-     * @deny (delete) User with UID 'otherUser' cannot delete an order item document under supplier 'eLf8BzeYGiVMKpO5okY3K4TmHtg2' and order 'someOrder'.
-     * @principle Enforces document ownership for writes and reads on order items. Validates supplierId and orderId on create.
-     */
     match /suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId} {
       function isSignedIn() {
         return request.auth != null;
@@ -99,7 +57,7 @@ service cloud.firestore {
 
       allow get: if isSignedIn() && isOwner(supplierId);
       allow list: if isSignedIn() && isOwner(supplierId);
-      allow create: if isSignedIn() && isOwner(supplierId) && request.resource.data.supplierId == supplierId && request.resource.data.orderId == orderId;
+      allow create: if isSignedIn() && isOwner(supplierId);
       allow update: if isSignedIn() && isExistingOwner(supplierId);
       allow delete: if isSignedIn() && isExistingOwner(supplierId);
     }
