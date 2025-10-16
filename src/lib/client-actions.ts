@@ -17,28 +17,14 @@ import type { Order, Supplier } from './types';
 export async function createSupplier(
   db: any, // Firestore instance
   userId: string,
-  data: Omit<Supplier, 'id' | 'orders' | 'userId'> & { orders: Omit<Order, 'id'>[] }
+  data: Omit<Supplier, 'id' | 'orders' | 'userId'>
 ) {
   try {
-    const { orders, ...supplierData } = data;
-    
-    // Step 1: Create the supplier document first
     const newSupplierRef = await addDoc(collection(db, 'suppliers'), {
-      ...supplierData,
+      ...data,
       userId: userId,
       createdAt: Timestamp.now(),
     });
-
-    // Step 2: If supplier is created successfully, create the first order
-    const newOrder = orders[0];
-    if (newOrder) {
-      const orderRef = collection(db, `suppliers/${newSupplierRef.id}/orders`);
-      await addDoc(orderRef, {
-        ...newOrder,
-        date: Timestamp.now(),
-        userId: userId, 
-      });
-    }
 
     return {
       success: true,

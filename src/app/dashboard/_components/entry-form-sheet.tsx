@@ -61,7 +61,7 @@ const formSchema = z.object({
   name: z.string().optional(),
   contact: z.string().optional(),
   phone: z.string().optional(),
-  items: z.array(itemSchema).min(1, 'Debe agregar al menos un artículo.'),
+  items: z.array(itemSchema),
 });
 
 type EntryFormValues = z.infer<typeof formSchema>;
@@ -122,10 +122,20 @@ export function EntryFormSheet({
 
   const form = useForm<EntryFormValues>({
     resolver: zodResolver(formSchema.refine(
-        (data) => !isNewSupplierMode || (data.name && data.name.length >= 2),
+        (data) => {
+            if (isNewSupplierMode) {
+                return data.name && data.name.length >= 2;
+            }
+            if (!isNewSupplierMode) {
+                return data.items.length > 0;
+            }
+            return true;
+        },
         {
-          message: 'El nombre del proveedor es obligatorio y debe tener al menos 2 caracteres.',
-          path: ['name'],
+          message: isNewSupplierMode 
+            ? 'El nombre del proveedor es obligatorio y debe tener al menos 2 caracteres.'
+            : 'Debe agregar al menos un artículo.',
+          path: [isNewSupplierMode ? 'name' : 'items'],
         }
       )),
     defaultValues: {
@@ -157,8 +167,10 @@ export function EntryFormSheet({
           quantity: item.quantity, // Pre-fill new quantity with old one
         }));
         replace(initialItems);
-      } else {
+      } else if (!isNewSupplierMode) {
         replace([{ id: generateId('IT'), product: '', quantity: 1, lastQuantity: 0 }]);
+      } else {
+        replace([]); // No items for new supplier mode
       }
     }
   }, [isOpen, isNewSupplierMode, replicatedOrder, form, isReplicationMode, replace]);
@@ -224,10 +236,6 @@ export function EntryFormSheet({
             name: values.name!,
             contact: values.contact || '',
             phone: values.phone || '',
-            orders: [{
-                date: new Date().toLocaleDateString('es-ES'),
-                items: values.items.map(({id, lastQuantity, ...item}) => ({...item})),
-            }]
         };
         const result = await createSupplier(db, user.uid, supplierData);
         if (result.success) {
@@ -265,106 +273,108 @@ export function EntryFormSheet({
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>
-            {isNewSupplierMode ? "Complete los detalles del nuevo proveedor y su primer pedido." : `Agregue un nuevo pedido para ${activeSupplier?.name}.`}
+            {isNewSupplierMode ? "Complete los detalles del nuevo proveedor." : `Agregue un nuevo pedido para ${activeSupplier?.name}.`}
           </SheetDescription>
         </SheetHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
              <ScrollArea className="flex-1 -mx-6 px-6">
                 <div className="space-y-6 py-6">
-                    {isNewSupplierMode && (
+                    {isNewSupplierMode ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <FormField control={form.control} name="name" render={({ field }) => (
-                            <FormItem className="sm:col-span-2"><FormLabel>Nombre Proveedor*</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <FormField control={form.control} name="contact" render={({ field }) => (
-                            <FormItem><FormLabel>Contacto</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
-                        )} />
-                        <FormField control={form.control} name="phone" render={({ field }) => (
-                            <FormItem><FormLabel>Teléfono</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
-                        )} />
-                        </div>
-                    )}
-                    
-                    {!isReplicationMode && (
-                        <div className="flex items-center space-x-2 pt-4 border-t">
-                            <Switch id="bulk-import-switch" checked={isBulkImport} onCheckedChange={setIsBulkImport}/>
-                            <Label htmlFor="bulk-import-switch">Usar Carga Masiva</Label>
-                        </div>
-                    )}
-
-                    {isBulkImport && !isReplicationMode ? (
-                        <div className="space-y-2">
-                             <Textarea
-                                value={bulkText}
-                                onChange={(e) => setBulkText(e.target.value)}
-                                rows={6}
-                                placeholder='Pega el listado aquí. Formato: Nombre, Cantidad'
-                            />
-                            <FormDescription>
-                                Cada línea debe tener el formato: <code>Nombre Artículo, Cantidad</code>
-                            </FormDescription>
-                            <Button type="button" onClick={handleBulkImport}>Procesar Artículos</Button>
+                            <FormField control={form.control} name="name" render={({ field }) => (
+                                <FormItem className="sm:col-span-2"><FormLabel>Nombre Proveedor*</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="contact" render={({ field }) => (
+                                <FormItem><FormLabel>Contacto</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
+                            )} />
+                            <FormField control={form.control} name="phone" render={({ field }) => (
+                                <FormItem><FormLabel>Teléfono</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
+                            )} />
                         </div>
                     ) : (
-                        <div className="w-full">
-                        {isReplicationMode && (
-                            <p className="text-sm font-semibold text-primary-foreground/80 mb-3 p-2 bg-primary/10 rounded-md">
-                            Modifica la columna "Cant. Nueva" para ajustar el pedido.
-                            </p>
-                        )}
-                        <p className="text-xs text-muted-foreground mb-2">
-                            Mantén presionado sobre una fila para eliminar un artículo.
-                        </p>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="w-[65%] sm:w-[70%]">Artículo</TableHead>
-                                    {isReplicationMode && <TableHead className="text-center">Cant. Hist. <br/> ({replicatedOrder?.date})</TableHead>}
-                                    <TableHead>Cant. Nueva</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {fields.map((field, index) => {
-                                    return (
-                                        <TableRow 
-                                            key={field.id}
-                                            onMouseDown={() => handleStartLongPress(index)}
-                                            onMouseUp={handleEndLongPress}
-                                            onMouseLeave={handleEndLongPress}
-                                            onTouchStart={() => handleStartLongPress(index)}
-                                            onTouchEnd={handleEndLongPress}
-                                            className={fields.length > 1 ? 'cursor-pointer' : ''}
-                                        >
-                                            <TableCell className="pr-1 align-top whitespace-normal break-words">
-                                                <FormField
-                                                  control={form.control}
-                                                  name={`items.${index}.product`}
-                                                  render={({ field }) => (
-                                                    <TextareaAutosize
-                                                        field={field}
-                                                        placeholder="Nombre producto..."
-                                                        className="resize-none overflow-hidden"
-                                                    />
-                                                  )}
-                                                />
-                                            </TableCell>
-                                            {isReplicationMode && (
-                                                <TableCell className="text-center font-medium align-top pt-5">{field.lastQuantity}</TableCell>
-                                            )}
-                                            <TableCell className="px-1 align-top">
-                                                <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (<Input type="number" {...field} className="w-20"/>)} />
-                                            </TableCell>
+                        <>
+                            {!isReplicationMode && (
+                                <div className="flex items-center space-x-2 pt-4 border-t">
+                                    <Switch id="bulk-import-switch" checked={isBulkImport} onCheckedChange={setIsBulkImport}/>
+                                    <Label htmlFor="bulk-import-switch">Usar Carga Masiva</Label>
+                                </div>
+                            )}
+
+                            {isBulkImport && !isReplicationMode ? (
+                                <div className="space-y-2">
+                                    <Textarea
+                                        value={bulkText}
+                                        onChange={(e) => setBulkText(e.target.value)}
+                                        rows={6}
+                                        placeholder='Pega el listado aquí. Formato: Nombre, Cantidad'
+                                    />
+                                    <FormDescription>
+                                        Cada línea debe tener el formato: <code>Nombre Artículo, Cantidad</code>
+                                    </FormDescription>
+                                    <Button type="button" onClick={handleBulkImport}>Procesar Artículos</Button>
+                                </div>
+                            ) : (
+                                <div className="w-full">
+                                {isReplicationMode && (
+                                    <p className="text-sm font-semibold text-primary-foreground/80 mb-3 p-2 bg-primary/10 rounded-md">
+                                    Modifica la columna "Cant. Nueva" para ajustar el pedido.
+                                    </p>
+                                )}
+                                <p className="text-xs text-muted-foreground mb-2">
+                                    Mantén presionado sobre una fila para eliminar un artículo.
+                                </p>
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead className="w-[65%] sm:w-[70%]">Artículo</TableHead>
+                                            {isReplicationMode && <TableHead className="text-center">Cant. Hist. <br/> ({replicatedOrder?.date})</TableHead>}
+                                            <TableHead>Cant. Nueva</TableHead>
                                         </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
-                        <Button type="button" variant="outline" className="mt-4 w-full" onClick={() => append({ id: generateId('IT'), product: '', quantity: 1, lastQuantity: 0 })}>
-                            <PlusCircle className="mr-2 h-4 w-4" /> Agregar Artículo
-                        </Button>
-                        <FormMessage>{form.formState.errors.items?.message}</FormMessage>
-                        </div>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {fields.map((field, index) => {
+                                            return (
+                                                <TableRow 
+                                                    key={field.id}
+                                                    onMouseDown={() => handleStartLongPress(index)}
+                                                    onMouseUp={handleEndLongPress}
+                                                    onMouseLeave={handleEndLongPress}
+                                                    onTouchStart={() => handleStartLongPress(index)}
+                                                    onTouchEnd={handleEndLongPress}
+                                                    className={fields.length > 1 ? 'cursor-pointer' : ''}
+                                                >
+                                                    <TableCell className="pr-1 align-top whitespace-normal break-words">
+                                                        <FormField
+                                                        control={form.control}
+                                                        name={`items.${index}.product`}
+                                                        render={({ field }) => (
+                                                            <TextareaAutosize
+                                                                field={field}
+                                                                placeholder="Nombre producto..."
+                                                                className="resize-none overflow-hidden"
+                                                            />
+                                                        )}
+                                                        />
+                                                    </TableCell>
+                                                    {isReplicationMode && (
+                                                        <TableCell className="text-center font-medium align-top pt-5">{field.lastQuantity}</TableCell>
+                                                    )}
+                                                    <TableCell className="px-1 align-top">
+                                                        <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (<Input type="number" {...field} className="w-20"/>)} />
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </TableBody>
+                                </Table>
+                                <Button type="button" variant="outline" className="mt-4 w-full" onClick={() => append({ id: generateId('IT'), product: '', quantity: 1, lastQuantity: 0 })}>
+                                    <PlusCircle className="mr-2 h-4 w-4" /> Agregar Artículo
+                                </Button>
+                                <FormMessage>{form.formState.errors.items?.message || (form.formState.errors.items as any)?.root?.message}</FormMessage>
+                                </div>
+                            )}
+                        </>
                     )}
                 </div>
             </ScrollArea>
