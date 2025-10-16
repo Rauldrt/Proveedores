@@ -16,4 +16,5 @@ export interface Supplier {
     contact: string;
     phone: string;
     orders: Order[];
+    userId: string; // Add userId to associate with a user
 }

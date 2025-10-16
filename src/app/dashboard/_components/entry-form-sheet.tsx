@@ -48,7 +48,7 @@ import { createOrder, createSupplier } from '@/lib/client-actions';
 import { PlusCircle } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useFirestore } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 
 const itemSchema = z.object({
   id: z.string(),
@@ -109,6 +109,7 @@ export function EntryFormSheet({
   replicatedOrder,
 }: EntryFormSheetProps) {
   const db = useFirestore();
+  const { user } = useUser();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [isBulkImport, setIsBulkImport] = useState(false);
@@ -212,6 +213,11 @@ export function EntryFormSheet({
   };
 
   const onSubmit = (values: EntryFormValues) => {
+    if (!user) {
+        toast({ title: 'Error', description: 'Debe iniciar sesión para realizar esta acción.', variant: 'destructive'});
+        return;
+    }
+
     startTransition(async () => {
       if (isNewSupplierMode) {
         const supplierData = {
@@ -223,7 +229,7 @@ export function EntryFormSheet({
                 items: values.items.map(({id, lastQuantity, ...item}) => ({...item})),
             }]
         };
-        const result = await createSupplier(db, supplierData);
+        const result = await createSupplier(db, user.uid, supplierData);
         if (result.success) {
             toast({ title: 'Éxito', description: result.message });
             onClose(result.supplierId);

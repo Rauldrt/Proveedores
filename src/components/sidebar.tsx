@@ -18,10 +18,17 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/firebase';
+import { signOut } from 'firebase/auth';
+import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
 
 export function AppSidebar() {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
+  const auth = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
 
   const isActive = (path: string) => {
     return pathname === path;
@@ -29,7 +36,21 @@ export function AppSidebar() {
 
   const handleLinkClick = () => {
     setOpenMobile(false);
-  }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      toast({ title: 'Has cerrado sesión.' });
+      router.push('/login');
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'No se pudo cerrar la sesión.',
+      });
+    }
+  };
 
   return (
     <>
@@ -84,18 +105,21 @@ export function AppSidebar() {
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
-            <SidebarMenuItem>
-                 <SidebarMenuButton tooltip={{ children: 'Ajustes' }}>
-                    <Settings />
-                    <span>Ajustes</span>
-                </SidebarMenuButton>
-            </SidebarMenuItem>
-             <SidebarMenuItem>
-                 <SidebarMenuButton tooltip={{ children: 'Cerrar Sesión' }}>
-                    <LogOut />
-                    <span>Cerrar Sesión</span>
-                </SidebarMenuButton>
-            </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip={{ children: 'Ajustes' }}>
+              <Settings />
+              <span>Ajustes</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={handleSignOut}
+              tooltip={{ children: 'Cerrar Sesión' }}
+            >
+              <LogOut />
+              <span>Cerrar Sesión</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
     </>

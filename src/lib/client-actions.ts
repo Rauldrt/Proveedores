@@ -10,15 +10,14 @@ import {
   getDocs,
   Timestamp,
 } from 'firebase/firestore';
-import { useFirestore } from '@/firebase'; // Assuming this hook provides the firestore instance
-import type { Order, Supplier, OrderItem } from './types';
+import type { Order, Supplier } from './types';
 
 // IMPORTANT: These functions must be called from within components that have access to the Firebase context.
-// For example, by using the `useFirestore` hook.
 
 export async function createSupplier(
   db: any, // Firestore instance
-  data: Omit<Supplier, 'id' | 'orders'> & { orders: Omit<Order, 'id'>[] }
+  userId: string,
+  data: Omit<Supplier, 'id' | 'orders' | 'userId'> & { orders: Omit<Order, 'id'>[] }
 ) {
   try {
     const { orders, ...supplierData } = data;
@@ -27,12 +26,15 @@ export async function createSupplier(
     const newSupplierRef = doc(collection(db, 'suppliers'));
     batch.set(newSupplierRef, {
       ...supplierData,
+      userId, // Associate supplier with the user
       createdAt: Timestamp.now(),
     });
 
     const newOrder = orders[0];
     if (newOrder) {
-      const orderRef = doc(collection(db, `suppliers/${newSupplierRef.id}/orders`));
+      const orderRef = doc(
+        collection(db, `suppliers/${newSupplierRef.id}/orders`)
+      );
       batch.set(orderRef, {
         ...newOrder,
         date: Timestamp.now(),
