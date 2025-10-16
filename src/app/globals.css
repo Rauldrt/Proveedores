@@ -4,19 +4,19 @@
 
 @layer base {
   :root {
-    --background: 214 100% 97%;
+    --background: 214 100% 97%; /* Very light blue */
     --foreground: 224 71% 4%;
     --card: 214 100% 97%;
     --card-foreground: 224 71% 4%;
     --popover: 214 100% 97%;
     --popover-foreground: 224 71% 4%;
-    --primary: 215 100% 77%;
+    --primary: 215 100% 77%; /* Soft sky blue */
     --primary-foreground: 215 100% 20%;
     --secondary: 215 30% 94%;
     --secondary-foreground: 224 71% 4%;
     --muted: 215 30% 94%;
     --muted-foreground: 224 10% 45%;
-    --accent: 258 100% 82%;
+    --accent: 258 100% 82%; /* Lavender */
     --accent-foreground: 258 100% 25%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
