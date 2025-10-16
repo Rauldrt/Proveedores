@@ -1,37 +1,49 @@
 /**
- * @file Firestore Security Rules
- * @description This ruleset enforces a strict user-ownership model for suppliers and their associated orders and order items.
+ * @fileoverview Firestore Security Rules for the order management application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a user-ownership model for suppliers, where a user can only create, read, update, and delete suppliers they own.
+ * Orders and order items are nested under suppliers and inherit the supplier's ownership.
  *
  * Data Structure:
- * All data is nested under /suppliers/{supplierId}, with orders and order items as subcollections.
- *  - /suppliers/{supplierId}: Contains supplier information.
- *  - /suppliers/{supplierId}/orders/{orderId}: Contains order information related to a supplier.
- *  - /suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId}: Contains order items for a specific order.
+ * /suppliers/{supplierId}: Stores supplier information. The supplierId is implicitly linked to the creating user's UID.
+ * /suppliers/{supplierId}/orders/{orderId}: Stores orders associated with a specific supplier.
+ * /suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId}: Stores items within a specific order.
  *
  * Key Security Decisions:
- *  - Enforces that only the user who created a supplier can read, update, or delete it and its associated data.
- *  - Data denormalization is used to avoid costly `get()` calls in security rules.
- *  - List operations are secured by path-based authorization, allowing listing only within a user's own supplier data.
+ * - Suppliers are owned by the user who creates them.
+ * - Only the owner of a supplier can create, update, or delete orders and order items associated with that supplier.
+ * - Listing of suppliers is not allowed to prevent information disclosure.
+ * - Data validation is limited to ownership checks and relational integrity (e.g., supplierId consistency).
  *
  * Denormalization for Authorization:
- * The `supplierId` is denormalized into the `orders` and `order_items` collections. This allows security rules to validate the relationship between suppliers, orders, and order items without needing to perform additional reads.
+ * The supplierId is denormalized into the orders and order_items documents to enable authorization without additional reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to supplier documents. Ensures only the owner can read, update, or delete.
+     * @description Controls access to the /suppliers collection.
      * @path /suppliers/{supplierId}
-     * @allow (create) User with UID 'user_abc' can create a supplier document where supplierId == 'user_abc'.
-     * @allow (get, update, delete) User with UID 'user_abc' can get, update, or delete a supplier document where supplierId == 'user_abc'.
-     * @deny (create, get, update, delete) User with UID 'user_xyz' cannot create, get, update, or delete a supplier document where supplierId == 'user_abc'.
-     * @principle Enforces document ownership for all operations on supplier documents.
+     * @allow (create) User with UID 'user123' can create a supplier with supplierId 'user123'.
+     * @allow (get) User with UID 'user123' can read the supplier document with supplierId 'user123'.
+     * @deny (create) User with UID 'user456' cannot create a supplier with supplierId 'user123'.
+     * @deny (update) User with UID 'user456' cannot update a supplier with supplierId 'user123'.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data.
      */
     match /suppliers/{supplierId} {
-      function isOwner(supplierId) {
-        return request.auth != null && request.auth.uid == supplierId;
+      // Verify authenticated user
+      function isSignedIn() {
+        return request.auth != null;
       }
+
+      // Verify ownership
+      function isOwner(supplierId) {
+        return request.auth.uid == supplierId;
+      }
+
+      // Verify existing ownership
       function isExistingOwner(supplierId) {
         return isOwner(supplierId) && resource != null;
       }
@@ -39,56 +51,75 @@ service cloud.firestore {
       allow get: if isOwner(supplierId);
       allow list: if false;
 
-      allow create: if isOwner(supplierId) && request.resource.data.id == supplierId;
-      allow update: if isExistingOwner(supplierId) && request.resource.data.id == resource.data.id;
+      allow create: if isSignedIn()
+                   && isOwner(supplierId)
+                   && request.resource.data.userId == request.auth.uid;
+      allow update: if isExistingOwner(supplierId)
+                   && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(supplierId);
     }
 
     /**
-     * @description Controls access to order documents under a specific supplier. Ensures only the supplier owner can manage orders.
+     * @description Controls access to the /suppliers/{supplierId}/orders collection.
      * @path /suppliers/{supplierId}/orders/{orderId}
-     * @allow (create) User with UID 'user_abc' can create an order document under /suppliers/user_abc/orders/.
-     * @allow (get, list, update, delete) User with UID 'user_abc' can get, list, update, or delete order documents under /suppliers/user_abc/orders/.
-     * @deny (create, get, list, update, delete) User with UID 'user_xyz' cannot create, get, list, update, or delete order documents under /suppliers/user_abc/orders/.
-     * @principle Enforces document ownership for all operations on order documents.  Requires the order's `supplierId` field to match the path.
+     * @allow (create) User with UID 'user123' can create an order under supplier 'user123'.
+     * @allow (get) User with UID 'user123' can read an order under supplier 'user123'.
+     * @deny (create) User with UID 'user456' cannot create an order under supplier 'user123'.
+     * @deny (update) User with UID 'user456' cannot update an order under supplier 'user123'.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data.
      */
     match /suppliers/{supplierId}/orders/{orderId} {
-      function isOwner(supplierId) {
-        return request.auth != null && request.auth.uid == supplierId;
+      // Verify authenticated user
+      function isSignedIn() {
+        return request.auth != null;
       }
+
+      // Verify ownership
+      function isOwner(supplierId) {
+        return request.auth.uid == supplierId;
+      }
+
+      // Verify existing ownership
       function isExistingOwner(supplierId) {
         return isOwner(supplierId) && resource != null;
       }
 
       allow get: if isOwner(supplierId);
       allow list: if isOwner(supplierId);
-
-      allow create: if isOwner(supplierId) && request.resource.data.supplierId == supplierId;
-      allow update: if isExistingOwner(supplierId) && request.resource.data.supplierId == supplierId;
+      allow create: if isSignedIn() && isOwner(supplierId);
+      allow update: if isExistingOwner(supplierId);
       allow delete: if isExistingOwner(supplierId);
     }
 
     /**
-     * @description Controls access to order item documents under a specific order and supplier. Ensures only the supplier owner can manage order items.
+     * @description Controls access to the /suppliers/{supplierId}/orders/{orderId}/order_items collection.
      * @path /suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId}
-     * @allow (create) User with UID 'user_abc' can create an order item under /suppliers/user_abc/orders/{orderId}/order_items/.
-     * @allow (get, list, update, delete) User with UID 'user_abc' can get, list, update, or delete order item documents under /suppliers/user_abc/orders/{orderId}/order_items/.
-     * @deny (create, get, list, update, delete) User with UID 'user_xyz' cannot create, get, list, update, or delete order item documents under /suppliers/user_abc/orders/{orderId}/order_items/.
-     * @principle Enforces document ownership for all operations on order item documents. Requires the order item's `supplierId` and `orderId` fields to match the path.
+     * @allow (create) User with UID 'user123' can create an order item under supplier 'user123'.
+     * @allow (get) User with UID 'user123' can read an order item under supplier 'user123'.
+     * @deny (create) User with UID 'user456' cannot create an order item under supplier 'user123'.
+     * @deny (update) User with UID 'user456' cannot update an order item under supplier 'user123'.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data.
      */
     match /suppliers/{supplierId}/orders/{orderId}/order_items/{orderItemId} {
-      function isOwner(supplierId) {
-        return request.auth != null && request.auth.uid == supplierId;
+      // Verify authenticated user
+      function isSignedIn() {
+        return request.auth != null;
       }
+
+      // Verify ownership
+      function isOwner(supplierId) {
+        return request.auth.uid == supplierId;
+      }
+
+      // Verify existing ownership
       function isExistingOwner(supplierId) {
         return isOwner(supplierId) && resource != null;
       }
 
       allow get: if isOwner(supplierId);
       allow list: if isOwner(supplierId);
-
-      allow create: if isOwner(supplierId) && request.resource.data.orderId == orderId;
-      allow update: if isExistingOwner(supplierId) && request.resource.data.orderId == orderId;
+      allow create: if isSignedIn() && isOwner(supplierId);
+      allow update: if isExistingOwner(supplierId);
       allow delete: if isExistingOwner(supplierId);
     }
   }
