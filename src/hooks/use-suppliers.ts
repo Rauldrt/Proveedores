@@ -23,11 +23,10 @@ export function useSuppliers() {
     if (!user) {
       setIsLoading(false);
       setSuppliers([]);
-      return;
+      return () => {};
     }
 
     setIsLoading(true);
-    // Correctly query for suppliers belonging to the current user
     const q = query(
       collection(db, 'suppliers'),
       where('userId', '==', user.uid),
@@ -54,12 +53,14 @@ export function useSuppliers() {
           return;
         }
 
+        const orderListeners: (()=>void)[] = [];
+
         suppliersData.forEach(supplier => {
           const ordersQuery = query(
             collection(db, `suppliers/${supplier.id}/orders`),
             orderBy('date', 'desc')
           );
-          onSnapshot(ordersQuery, ordersSnapshot => {
+          const orderUnsubscribe = onSnapshot(ordersQuery, ordersSnapshot => {
             const orders: Order[] = [];
             ordersSnapshot.forEach(orderDoc => {
               const data = orderDoc.data();
@@ -90,8 +91,6 @@ export function useSuppliers() {
               [...suppliersWithOrders].sort((a, b) => a.name.localeCompare(b.name))
             );
 
-            // This logic is flawed for real-time updates but works for initial load.
-            // A more robust solution might use Promise.all for the initial fetch.
             if (pendingOrders > 0) {
               pendingOrders--;
               if (pendingOrders === 0) {
@@ -105,9 +104,9 @@ export function useSuppliers() {
                 path: `suppliers/${supplier.id}/orders`,
              });
              errorEmitter.emit('permission-error', contextualError);
-             // Also stop loading on sub-collection error
              setIsLoading(false);
           });
+          orderListeners.push(orderUnsubscribe);
         });
       },
       error => {
@@ -120,14 +119,14 @@ export function useSuppliers() {
       }
     );
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+    };
   }, [db, user]);
 
   useEffect(() => {
-    // This will run when the component mounts and when `refetchSuppliers` (and its dependency `user`) changes.
     const unsubscribe = refetchSuppliers();
     return () => {
-      // Cleanup the subscription when the component unmounts or dependencies change.
       if (typeof unsubscribe === 'function') {
         unsubscribe();
       }
