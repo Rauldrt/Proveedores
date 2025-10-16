@@ -30,8 +30,10 @@ export function createSupplier(
 
   const suppliersCollection = collection(db, 'suppliers');
   
+  // Use .then() and .catch() for non-blocking UI updates and proper error handling.
   return addDoc(suppliersCollection, supplierData)
     .then(docRef => {
+      // On success, return the success state for the UI to handle.
       return {
         success: true,
         message: `Proveedor "${data.name}" registrado con éxito.`,
@@ -39,7 +41,7 @@ export function createSupplier(
       };
     })
     .catch(error => {
-      // Emit the contextual error
+      // On failure, create and emit the detailed, contextual error.
       const permissionError = new FirestorePermissionError({
         path: suppliersCollection.path,
         operation: 'create',
@@ -47,10 +49,10 @@ export function createSupplier(
       });
       errorEmitter.emit('permission-error', permissionError);
 
-      // Return a failure state for the UI, though the detailed error is now in the dev console
+      // Return a failure state for the UI. The detailed error will appear in the dev overlay.
       return {
         success: false,
-        message: 'Error al registrar el proveedor. Revisa la consola para más detalles.',
+        message: 'Error al registrar el proveedor. Revisa la consola de desarrollo para más detalles.',
       };
     });
 }
