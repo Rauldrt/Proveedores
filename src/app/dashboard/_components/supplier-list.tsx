@@ -41,10 +41,10 @@ export function SupplierList({
                 <button
                   onClick={() => setActiveSupplierId(supplier.id)}
                   className={cn(
-                    'w-full text-left p-3 rounded-lg transition-all duration-200 flex justify-between items-center',
+                    'w-full text-left p-3 rounded-lg transition-all duration-200 flex justify-between items-center border',
                     activeSupplierId === supplier.id
-                      ? 'bg-primary text-primary-foreground font-bold shadow-md scale-105'
-                      : 'bg-secondary/50 hover:bg-secondary'
+                      ? 'bg-primary text-primary-foreground font-bold shadow-md scale-105 border-primary-foreground/10'
+                      : 'bg-secondary/50 hover:bg-secondary border-border'
                   )}
                 >
                   <span className="truncate">{supplier.name}</span>
