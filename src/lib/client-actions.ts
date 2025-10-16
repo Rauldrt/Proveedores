@@ -26,7 +26,7 @@ export async function createSupplier(
     const newSupplierRef = doc(collection(db, 'suppliers'));
     batch.set(newSupplierRef, {
       ...supplierData,
-      userId, // Associate supplier with the user
+      userId: userId, // Ensure userId is set on the supplier
       createdAt: Timestamp.now(),
     });
 
@@ -38,6 +38,7 @@ export async function createSupplier(
       batch.set(orderRef, {
         ...newOrder,
         date: Timestamp.now(),
+        userId: userId, // Explicitly add userId to the order as well
       });
     }
 
