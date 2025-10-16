@@ -1,3 +1,4 @@
+
 export interface OrderItem {
     id: string;
     product: string;
@@ -7,7 +8,7 @@ export interface OrderItem {
 export interface Order {
     id: string;
     date: string | Date; // Server timestamp will be a Date object or a string after formatting.
-    items: Omit<OrderItem, 'price'>[];
+    items: OrderItem[];
 }
 
 export interface Supplier {

@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -65,8 +66,16 @@ export async function createOrder(
 ) {
   try {
     const ordersCollection = collection(db, `suppliers/${supplierId}/orders`);
+    
+    // Add unique IDs to each order item before saving
+    const itemsWithIds = orderData.items.map(item => ({
+        ...item,
+        id: `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+    }));
+
     await addDoc(ordersCollection, {
       ...orderData,
+      items: itemsWithIds,
       date: Timestamp.now(),
     });
     return {
