@@ -27,10 +27,13 @@ export function useSuppliers() {
     }
 
     setIsLoading(true);
+    //
+    // The query now only filters by userId. The ordering will be handled on the client side.
+    // This avoids the need for a composite index in Firestore, which was causing a misleading
+    // "Missing or insufficient permissions" error.
     const q = query(
       collection(db, 'suppliers'),
-      where('userId', '==', user.uid),
-      orderBy('name')
+      where('userId', '==', user.uid)
     );
 
     const unsubscribe = onSnapshot(
@@ -43,6 +46,9 @@ export function useSuppliers() {
             ...doc.data(),
           } as Omit<Supplier, 'orders'>);
         });
+
+        // Client-side sorting
+        suppliersData.sort((a, b) => a.name.localeCompare(b.name));
 
         const suppliersWithOrders: Supplier[] = [];
         let pendingOrders = suppliersData.length;
@@ -86,7 +92,8 @@ export function useSuppliers() {
             } else {
               suppliersWithOrders.push({ ...supplier, orders });
             }
-
+            
+            // Sort the final list again after orders are attached
             setSuppliers(
               [...suppliersWithOrders].sort((a, b) => a.name.localeCompare(b.name))
             );
