@@ -6,6 +6,7 @@ import {
   onSnapshot,
   Timestamp,
   where,
+  orderBy,
 } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import type { Supplier, Order } from '@/lib/types';
@@ -27,7 +28,6 @@ export function useSuppliers() {
 
     setIsLoading(true);
     
-    // The query MUST filter by userId to comply with security rules.
     const q = query(
       collection(db, 'suppliers'),
       where('userId', '==', user.uid)
@@ -36,29 +36,29 @@ export function useSuppliers() {
     const unsubscribe = onSnapshot(
       q,
       querySnapshot => {
-        const suppliersData: Omit<Supplier, 'orders'>[] = [];
+        const suppliersData: Omit<Supplier, 'orders' | 'userId'>[] = [];
         querySnapshot.forEach(doc => {
           suppliersData.push({
             id: doc.id,
             ...doc.data(),
-          } as Omit<Supplier, 'orders'>);
+          } as Omit<Supplier, 'orders' | 'userId'>);
         });
 
         // Client-side sorting
-        suppliersData.sort((a, b) => a.name.localeCompare(b.name));
+        const sortedSuppliers = suppliersData.sort((a, b) => a.name.localeCompare(b.name));
 
-        if (suppliersData.length === 0) {
+        if (sortedSuppliers.length === 0) {
           setSuppliers([]);
           setIsLoading(false);
           return;
         }
 
-        const suppliersWithOrders: Supplier[] = [...suppliersData].map(s => ({...s, orders: []}));
-        setSuppliers(suppliersWithOrders); // Set initial suppliers to avoid empty screen
+        const suppliersWithOrders: Supplier[] = sortedSuppliers.map(s => ({...s, userId: user.uid, orders: []}));
+        setSuppliers(suppliersWithOrders);
         
         const orderListeners: (()=>void)[] = [];
 
-        suppliersData.forEach((supplier, supplierIndex) => {
+        suppliersWithOrders.forEach((supplier, supplierIndex) => {
           const ordersQuery = query(
             collection(db, `suppliers/${supplier.id}/orders`),
             orderBy('date', 'desc')
@@ -84,7 +84,6 @@ export function useSuppliers() {
               } as Order);
             });
 
-            // Update the state in an immutable way
             setSuppliers(currentSuppliers => {
                 const newSuppliers = [...currentSuppliers];
                 const targetSupplierIndex = newSuppliers.findIndex(s => s.id === supplier.id);
@@ -94,8 +93,7 @@ export function useSuppliers() {
                         orders: orders,
                     };
                 }
-                // Sort again after updating orders
-                return newSuppliers.sort((a, b) => a.name.localeCompare(b.name));
+                return newSuppliers;
             });
             
           },
@@ -110,9 +108,8 @@ export function useSuppliers() {
           orderListeners.push(orderUnsubscribe);
         });
 
-        setIsLoading(false); // Set loading to false after initial supplier load
+        setIsLoading(false);
         
-        // This is a cleanup function for all order listeners.
         return () => {
           orderListeners.forEach(unsub => unsub());
         };
