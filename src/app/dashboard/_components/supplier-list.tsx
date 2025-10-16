@@ -41,14 +41,14 @@ export function SupplierList({
                 <button
                   onClick={() => setActiveSupplierId(supplier.id)}
                   className={cn(
-                    'w-full text-left p-3 rounded-lg transition-colors duration-150 flex justify-between items-center',
+                    'w-full text-left p-3 rounded-lg transition-all duration-200 flex justify-between items-center',
                     activeSupplierId === supplier.id
-                      ? 'bg-primary/20 text-primary-foreground font-semibold'
-                      : 'bg-secondary/50 hover:bg-secondary'
+                      ? 'bg-primary text-primary-foreground font-bold shadow-md scale-105'
+                      : 'bg-card hover:bg-secondary/70'
                   )}
                 >
                   <span className="truncate">{supplier.name}</span>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap pl-2">
+                  <span className={cn('text-xs whitespace-nowrap pl-2', activeSupplierId === supplier.id ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
                     {supplier.orders.length} pedidos
                   </span>
                 </button>
