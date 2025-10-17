@@ -327,9 +327,9 @@ export function EntryFormSheet({
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="w-[65%] sm:w-[70%]">Artículo</TableHead>
-                                            {isReplicationMode && <TableHead className="text-center">Cant. Hist. <br/> ({replicatedOrder?.date})</TableHead>}
-                                            <TableHead>Cant. Nueva</TableHead>
+                                            <TableHead className={isReplicationMode ? "w-[60%]" : "w-[75%]"}>Artículo</TableHead>
+                                            {isReplicationMode && <TableHead className="text-center w-[20%]">Cant. Hist. <br/> ({replicatedOrder?.date})</TableHead>}
+                                            <TableHead className="w-[20%]">Cant. Nueva</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
