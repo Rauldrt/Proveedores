@@ -248,7 +248,7 @@ export function EntryFormSheet({
         if (!activeSupplier) return;
         const orderData = {
             date: new Date().toLocaleDateString('es-ES'),
-            items: values.items.map(({id, lastQuantity, ...item}) => ({...item})),
+            items: values.items.map(({id, lastQuantity, ...item}) => ({...item, id: id || `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`})),
         };
         const result = await createOrder(db, activeSupplier.id, orderData);
         if (result.success) {
@@ -327,9 +327,9 @@ export function EntryFormSheet({
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className={isReplicationMode ? "w-[60%]" : "w-[75%]"}>Artículo</TableHead>
-                                            {isReplicationMode && <TableHead className="text-center w-[20%]">Cant. Hist. <br/> ({replicatedOrder?.date})</TableHead>}
-                                            <TableHead className="w-[20%]">Cant. Nueva</TableHead>
+                                            <TableHead className={isReplicationMode ? "w-[70%]" : "w-[80%]"}>Artículo</TableHead>
+                                            {isReplicationMode && <TableHead className="text-center w-[15%]">Cant. Hist. <br/> ({replicatedOrder?.date})</TableHead>}
+                                            <TableHead className="w-[15%]">Cant. Nueva</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
