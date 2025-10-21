@@ -47,10 +47,11 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
 
     let itemsHtml = '';
     order.items.forEach(item => {
+      const highlightStyle = item.quantity > 0 ? 'background-color: #f0f8ff;' : '';
       itemsHtml += `
-        <tr>
+        <tr style="${highlightStyle}">
             <td style="border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px;">${item.product}</td>
-            <td style="border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px;">${item.quantity}</td>
+            <td style="border: 1px solid #ddd; padding: 8px; text-align: right; font-size: 14px;">${item.quantity}</td>
         </tr>
       `;
     });
@@ -68,7 +69,7 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
           <thead>
             <tr>
               <th style="border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px; background-color: #f3f4f6; font-weight: 600;">Artículo</th>
-              <th style="border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px; background-color: #f3f4f6; font-weight: 600;">Cantidad</th>
+              <th style="border: 1px solid #ddd; padding: 8px; text-align: right; font-size: 14px; background-color: #f3f4f6; font-weight: 600;">Cantidad</th>
             </tr>
           </thead>
           <tbody>
