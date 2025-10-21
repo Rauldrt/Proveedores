@@ -4,8 +4,10 @@ import type { Order } from '@/lib/types';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { CopyPlus, FileDown } from 'lucide-react';
+import { CopyPlus, FileDown, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 interface OrderHistoryItemProps {
   order: Order;
@@ -15,6 +17,7 @@ interface OrderHistoryItemProps {
 
 export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHistoryItemProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   const totalItems = useMemo(() => {
     return order.items.reduce((sum, item) => sum + item.quantity, 0);
@@ -22,61 +25,82 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
 
   const handleExportOrderPdf = (e: React.MouseEvent) => {
     e.stopPropagation();
+    setIsExporting(true);
 
-    const printWindow = window.open('', '', 'height=600,width=800');
-    if (!printWindow) {
-      alert('Por favor, permita las ventanas emergentes para exportar a PDF.');
-      return;
-    }
+    // Create a temporary element to render the PDF content
+    const reportElement = document.createElement('div');
+    reportElement.style.position = 'absolute';
+    reportElement.style.left = '-9999px';
+    reportElement.style.width = '780px';
+    reportElement.style.fontFamily = `'Inter', sans-serif`;
+    reportElement.style.padding = '20px';
+    reportElement.style.color = '#333';
 
-    printWindow.document.write('<html><head><title>Detalle del Pedido</title>');
-    printWindow.document.write(`
-        <style>
-            body { font-family: 'Inter', sans-serif; padding: 20px; color: #333; }
-            h1 { font-size: 24px; font-weight: bold; margin-bottom: 5px; color: #3b82f6; }
-            h2 { font-size: 18px; font-weight: 600; margin-top: 15px; margin-bottom: 10px; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
-            .header { margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #3b82f6; }
-            .info p { margin: 2px 0; font-size: 14px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px; }
-            th { background-color: #f3f4f6; font-weight: 600; }
-            .total { text-align: right; font-size: 16px; font-weight: bold; margin-top: 15px; padding-top: 10px; border-top: 2px solid #333; }
-        </style>
-    `);
-    printWindow.document.write('</head><body>');
-    printWindow.document.write(`
-        <div class="header">
-            <h1>Reporte de Pedido - ${supplierName}</h1>
-            <div class="info">
-                <p><strong>ID del Pedido:</strong> ${order.id}</p>
-                <p><strong>Fecha:</strong> ${order.date}</p>
-            </div>
-        </div>
-    `);
-    printWindow.document.write('<h2>Detalle de Artículos</h2>');
-    printWindow.document.write('<table>');
-    printWindow.document.write('<thead><tr><th>Artículo</th><th>Cantidad</th></tr></thead>');
-    printWindow.document.write('<tbody>');
 
+    let itemsHtml = '';
     order.items.forEach(item => {
-      printWindow.document.write(`
-            <tr>
-                <td>${item.product}</td>
-                <td>${item.quantity}</td>
-            </tr>
-        `);
+      itemsHtml += `
+        <tr>
+            <td style="border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px;">${item.product}</td>
+            <td style="border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px;">${item.quantity}</td>
+        </tr>
+      `;
     });
 
-    printWindow.document.write('</tbody></table>');
-    printWindow.document.write(`<p class="total">Cantidad Total de Artículos: ${totalItems}</p>`);
-    printWindow.document.write('</body></html>');
-    printWindow.document.close();
+    reportElement.innerHTML = `
+      <div style="margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #3b82f6;">
+          <h1 style="font-size: 24px; font-weight: bold; margin-bottom: 5px; color: #3b82f6;">Reporte de Pedido - ${supplierName}</h1>
+          <div style="font-size: 14px;">
+              <p style="margin: 2px 0;"><strong>ID del Pedido:</strong> ${order.id}</p>
+              <p style="margin: 2px 0;"><strong>Fecha:</strong> ${order.date}</p>
+          </div>
+      </div>
+      <h2 style="font-size: 18px; font-weight: 600; margin-top: 15px; margin-bottom: 10px; border-bottom: 1px solid #ccc; padding-bottom: 5px;">Detalle de Artículos</h2>
+      <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
+          <thead>
+            <tr>
+              <th style="border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px; background-color: #f3f4f6; font-weight: 600;">Artículo</th>
+              <th style="border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px; background-color: #f3f4f6; font-weight: 600;">Cantidad</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemsHtml}
+          </tbody>
+      </table>
+      <p style="text-align: right; font-size: 16px; font-weight: bold; margin-top: 15px; padding-top: 10px; border-top: 2px solid #333;">Cantidad Total de Artículos: ${totalItems}</p>
+    `;
 
-    setTimeout(() => {
-      printWindow.focus();
-      printWindow.print();
-      printWindow.close();
-    }, 250);
+    document.body.appendChild(reportElement);
+
+    html2canvas(reportElement, { scale: 2 }).then(canvas => {
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'px',
+        format: 'a4'
+      });
+      
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+      const canvasWidth = canvas.width;
+      const canvasHeight = canvas.height;
+      const ratio = canvasWidth / canvasHeight;
+      const height = pdfWidth / ratio;
+
+      // Ensure content fits within one page if possible, otherwise it will be cut off.
+      // For multi-page, more complex logic is needed. This is a single-page solution.
+      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, height < pdfHeight ? height : pdfHeight);
+      pdf.save(`Pedido-${supplierName}-${order.date}.pdf`);
+
+      // Clean up
+      document.body.removeChild(reportElement);
+      setIsExporting(false);
+    }).catch(err => {
+      console.error("Error generating PDF:", err);
+      // Clean up even if there's an error
+      document.body.removeChild(reportElement);
+      setIsExporting(false);
+    });
   };
   
   const handleReplicateClick = (e: React.MouseEvent) => {
@@ -101,8 +125,8 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
                 <Button size="icon" variant="ghost" onClick={handleReplicateClick} title="Reutilizar este pedido">
                     <CopyPlus className="h-5 w-5 text-primary" />
                 </Button>
-                <Button size="icon" variant="ghost" onClick={handleExportOrderPdf} title="Exportar a PDF">
-                    <FileDown className="h-5 w-5 text-destructive" />
+                <Button size="icon" variant="ghost" onClick={handleExportOrderPdf} title="Exportar a PDF" disabled={isExporting}>
+                    {isExporting ? <Loader2 className="h-5 w-5 animate-spin"/> : <FileDown className="h-5 w-5 text-destructive" />}
                 </Button>
             </div>
           </div>
