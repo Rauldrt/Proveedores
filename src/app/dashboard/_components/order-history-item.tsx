@@ -4,7 +4,7 @@ import type { Order } from '@/lib/types';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { CopyPlus, FileDown, Loader2 } from 'lucide-react';
+import { CopyPlus, FileDown, Loader2, Share2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -18,16 +18,23 @@ interface OrderHistoryItemProps {
 export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHistoryItemProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+  const [isShareApiAvailable, setIsShareApiAvailable] = useState(false);
+
+  React.useEffect(() => {
+    // The Web Share API is only available in secure contexts (HTTPS)
+    // and requires a check for both navigator.share and navigator.canShare.
+    if (typeof window !== 'undefined' && navigator.share && navigator.canShare) {
+      setIsShareApiAvailable(true);
+    }
+  }, []);
+
 
   const totalItems = useMemo(() => {
     return order.items.reduce((sum, item) => sum + item.quantity, 0);
   }, [order.items]);
 
-  const handleExportOrderPdf = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsExporting(true);
-
-    // Create a temporary element to render the PDF content
+  const generatePdfBlob = async (): Promise<Blob> => {
     const reportElement = document.createElement('div');
     reportElement.style.position = 'absolute';
     reportElement.style.left = '-9999px';
@@ -35,6 +42,7 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
     reportElement.style.fontFamily = `'Inter', sans-serif`;
     reportElement.style.padding = '20px';
     reportElement.style.color = '#333';
+    reportElement.style.background = 'white';
 
 
     let itemsHtml = '';
@@ -72,35 +80,75 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
 
     document.body.appendChild(reportElement);
 
-    html2canvas(reportElement, { scale: 2 }).then(canvas => {
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'px',
-        format: 'a4'
-      });
-      
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-      const canvasWidth = canvas.width;
-      const canvasHeight = canvas.height;
-      const ratio = canvasWidth / canvasHeight;
-      const height = pdfWidth / ratio;
-
-      // Ensure content fits within one page if possible, otherwise it will be cut off.
-      // For multi-page, more complex logic is needed. This is a single-page solution.
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, height < pdfHeight ? height : pdfHeight);
-      pdf.save(`Pedido-${supplierName}-${order.date}.pdf`);
-
-      // Clean up
-      document.body.removeChild(reportElement);
-      setIsExporting(false);
-    }).catch(err => {
-      console.error("Error generating PDF:", err);
-      // Clean up even if there's an error
-      document.body.removeChild(reportElement);
-      setIsExporting(false);
+    const canvas = await html2canvas(reportElement, { scale: 2 });
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'px',
+      format: 'a4'
     });
+    
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = pdf.internal.pageSize.getHeight();
+    const ratio = canvas.width / canvas.height;
+    const height = pdfWidth / ratio;
+    
+    pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, height < pdfHeight ? height : pdfHeight);
+    
+    document.body.removeChild(reportElement);
+
+    return pdf.output('blob');
+  };
+
+  const handleExportOrderPdf = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsExporting(true);
+    try {
+      const pdfBlob = await generatePdfBlob();
+      const pdfUrl = URL.createObjectURL(pdfBlob);
+      const link = document.createElement('a');
+      link.href = pdfUrl;
+      link.download = `Pedido-${supplierName}-${order.date}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(pdfUrl);
+    } catch (err) {
+      console.error("Error generating PDF:", err);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleShareOrderPdf = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!isShareApiAvailable) return;
+
+    setIsSharing(true);
+    try {
+        const pdfBlob = await generatePdfBlob();
+        const fileName = `Pedido-${supplierName}-${order.date}.pdf`;
+        const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+        if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+            await navigator.share({
+                files: [pdfFile],
+                title: `Pedido para ${supplierName}`,
+                text: `Adjunto el pedido del ${order.date}.`,
+            });
+        } else {
+            console.warn("No se pueden compartir archivos en este navegador.");
+            // Fallback to download if sharing files is not supported
+            handleExportOrderPdf(e);
+        }
+    } catch (err) {
+        // Silently catch AbortError if the user cancels the share dialog
+        if ((err as DOMException).name !== 'AbortError') {
+          console.error("Error al compartir el PDF:", err);
+        }
+    } finally {
+        setIsSharing(false);
+    }
   };
   
   const handleReplicateClick = (e: React.MouseEvent) => {
@@ -125,6 +173,11 @@ export function OrderHistoryItem({ order, supplierName, onReplicate }: OrderHist
                 <Button size="icon" variant="ghost" onClick={handleReplicateClick} title="Reutilizar este pedido">
                     <CopyPlus className="h-5 w-5 text-primary" />
                 </Button>
+                {isShareApiAvailable && (
+                  <Button size="icon" variant="ghost" onClick={handleShareOrderPdf} title="Compartir PDF" disabled={isSharing}>
+                      {isSharing ? <Loader2 className="h-5 w-5 animate-spin"/> : <Share2 className="h-5 w-5 text-blue-500" />}
+                  </Button>
+                )}
                 <Button size="icon" variant="ghost" onClick={handleExportOrderPdf} title="Exportar a PDF" disabled={isExporting}>
                     {isExporting ? <Loader2 className="h-5 w-5 animate-spin"/> : <FileDown className="h-5 w-5 text-destructive" />}
                 </Button>
